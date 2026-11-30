@@ -37,7 +37,7 @@ class DataPreprocessor(Configurable):
         """thuộc tính trả về một bản copy của _step_log"""
         raise NotImplementedError
 
-    def clean_data(self, df: pd.DataFrame) -> pd.DataFrame:
+    def lam_sach(self, df: pd.DataFrame) -> pd.DataFrame:
         """API public duy nhất, DataPipeline chỉ cần gọi hàm này để làm sạch toàn bộ dữ liệu thô, 
         clean_data chỉ cần gọi hàm _run_step để có thể đi qua các bước làm sạch, 
         sau bước cuối cùng thì gọi _export_processed để lưu kết quả"""

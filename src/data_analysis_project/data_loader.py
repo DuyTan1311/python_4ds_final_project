@@ -23,6 +23,10 @@ class DataLoader(Configurable):
 
     def nap_du_lieu(self, duong_dan: str | Path) -> pd.DataFrame:
         """API public, nhận vào đường dẫn thư mục raw/ mà trả về một dataframe sẵn sàng cho bước làm sạch"""
+        # ghép đường dẫn tương đối tới thư mục raw vào các file csv
+        # đọc từng file csv
+        # merge bảng
+        # trả về dataframe hoàn chỉnh
         raise NotImplementedError
 
     @property

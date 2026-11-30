@@ -37,6 +37,7 @@ class ConfigLoader:
     def load_config(self) -> dict[str, Any]:
         """hàm chịu trách nhiệm load config, nếu config đã cache thì không đọc, 
         nếu không thì gọi hàm _read_yaml để load config và lưu cache, trả về dictionary"""
+        # sau khi load config xong thì cần phải gọi _resolve_paths để ghép đường dẫn tương đối thành đường dẫn đúng
         raise NotImplementedError
 
     def get_section(self, name: str) -> dict[str, Any]:
