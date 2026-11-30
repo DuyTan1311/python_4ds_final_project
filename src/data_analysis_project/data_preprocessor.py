@@ -51,30 +51,39 @@ class DataPreprocessor(Configurable):
 
     def _handle_missing_values(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm xử lý các giá trị NaN"""
+        # với cột product_category_name, gán nhãn 'unknown' cho các giá trị NaN
+        # với giá trị NaN ở cột order_delivered_customer_data, chỉ lọc lấy các dòng có order_status là 'delivered', các dòng khác bỏ
         raise NotImplementedError
 
     def _normalize_categories(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm chuẩn hóa tên các danh mục ngành hàng"""
+        # danh mục ngành hàng đang ở tiếng Bồ Đào Nha, cần chuyển sang tiếng Anh thông qua bảng product_category_nam_translation.csv ở thư mục external
         raise NotImplementedError
 
     def _fix_time_logic(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm sửa các lỗi logic về thời gian"""
+        # có vài dòng có thời gian giao cho bên vận chuyển trước thời gian duyệt đơn, bỏ mấy dòng này đi
+        # có vài dòng có thời gian khách nhận hàng trước thời gian giao cho bên vận chuyển, mấy dòng này cũng bỏ luôn
         raise NotImplementedError
 
     def _fix_freight(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm xử lý các lỗi về phí ship(freight)"""
+        # có các đơn có phí ship cao gấp nhiều lần giá trị đơn, bỏ luôn cột phí ship ra khỏi bảng vì bài toán này không cần
         raise NotImplementedError
 
     def _remove_price_outliers(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm loại bỏ outlier khỏi cột giá tiền"""
+        # có một số sản phẩm có giá tiền quá lớn, có thể loại bỏ outlier bằng IQR hoặc bất kỳ phương pháp nào khác nếu tốt hơn (tùy người viết code)
         raise NotImplementedError
 
     def _filter_months(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm xử lý các tháng có số đơn hàng quá thấp"""
+        # có các tháng có số đơn hàng quá thấp, cần bỏ luôn các đơn thuộc tháng này để tránh nhiễu
         raise NotImplementedError
 
     def _filter_categories(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm xử lý các ngành hàng có số đơn hàng quá thấp"""
+        # có một số ngành hàng với số đơn quá ít, gộp danh mục các ngành đó lại thành 'other_categories', kể cả mục 'unknown' ở trên cũng gộp vào đây
         raise NotImplementedError
 
     def _run_step(
