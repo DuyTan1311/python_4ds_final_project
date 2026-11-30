@@ -1,0 +1,30 @@
+paths:
+  raw_dir: data/raw
+  external_dir: data/external
+  interim_dir: data/interim
+  processed_dir: data/processed
+  figure_dir: ket_qua/hinh
+  table_dir: ket_qua/bang
+
+# Cấu hình cho DataLoader
+data_loader:
+  encoding: utf-8 # bảng mã khi đọc file csv
+
+# Cấu hình cho DataPreprocessor
+preprocess:
+  save_interim: true # true/false: bật hoặc tắt lưu bảng trung gian vào interim/
+
+# Cấu hình cho DataVisualizer
+visualizer:
+  file_format: png # loại file xuất biểu đồ
+  figure_size: [10, 6] # [rộng, cao], đơn vị inch
+  dpi: 150
+  palette: # bảng màu (placeholder)
+    - "#0072B2"
+    - "#E69F00"
+    - "#009E73"
+    - "#D55E00"
+    - "#CC79A7"
+    - "#56B4E9"
+    - "#F0E442"
+    - "#000000"
