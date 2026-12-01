@@ -16,22 +16,25 @@ class ConfigLoader:
 
     def __init__(self, config_path: str | Path) -> None:
         """Ghi nhớ đường dẫn file yaml và khởi tạo _config về None (chưa đọc file)."""
-        raise NotImplementedError
+        self._config_path = config_path
+        self._config = None
 
     @classmethod
     def from_default(cls) -> "ConfigLoader":
         """Tạo ConfigLoader với đường dẫn mặc định DEFAULT_CONFIG_PATH."""
-        raise NotImplementedError
+        return cls(DEFAULT_CONFIG_PATH)
 
     @property
     def config(self) -> dict[str, Any]:
         """trả về một dictionary chứa toàn bộ dữ liệu load từ config (trả về _config), chỉ đọc, không được sửa"""
-        raise NotImplementedError
+        return self._config
 
     @property
     def is_loaded(self) -> bool:
         """dùng để check xem config đã được load chưa"""
-        raise NotImplementedError
+        if self.config is None:
+            return False
+        return True
 
     
     def load_config(self) -> dict[str, Any]:
