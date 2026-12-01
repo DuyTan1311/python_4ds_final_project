@@ -44,7 +44,14 @@ class ConfigLoader:
         """hàm chịu trách nhiệm load config, nếu config đã cache thì không đọc, 
         nếu không thì gọi hàm _read_yaml để load config và lưu cache, trả về dictionary"""
         # sau khi load config xong thì cần phải gọi _resolve_paths để ghép đường dẫn tương đối thành đường dẫn đúng
-        raise NotImplementedError
+        if self.config is not None:
+            return self.config
+        
+        config = self._read_yaml(self._config_path)
+        self._resolve_paths(config[PATHS_SECTION], PROJECT_ROOT)
+
+        self._config = config
+        return config
 
     def get_section(self, name: str) -> dict[str, Any]:
         """hàm lấy dữ liệu config theo tên section lưu trong file config, 
