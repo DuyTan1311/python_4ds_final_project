@@ -56,11 +56,24 @@ class ConfigLoader:
     def get_section(self, name: str) -> dict[str, Any]:
         """hàm lấy dữ liệu config theo tên section lưu trong file config, 
         dùng để truyền đúng config cho các class khác, tham số nhận vào là một chuỗi chứa tên của section đó"""
-        raise NotImplementedError
+        if not self.is_loaded:
+            raise ValueError("config chưa được load")
+
+        config = self.config
+        
+        if name not in config:
+            raise ValueError(f"Cấu hình không có section {name}")
+
+        return config[name]
 
     def get_sections(self, names: list[str] | tuple[str, ...]) -> dict[str, dict[str, Any]]:
         """hàm lấy dữ liệu config theo nhiều section trong file config, nhận vào danh sách các tên section cần lấy"""
-        raise NotImplementedError
+        result = {}
+
+        for section_name in names:
+            result[section_name] = self.get_section(section_name)
+        
+        return result
 
     
     @staticmethod
