@@ -130,4 +130,7 @@ class Configurable(ABC):
         """Hàm được gọi khi class kế thừa Configurable cần lấy dữ liệu từ config,
         hàm sẽ trả về _config của class đó, nếu _config None (chưa apply config) thì
         raise exception"""
-        raise NotImplementedError
+        if self._config is None:
+            raise ValueError("Chưa áp dụng cấu hình")
+
+        return self._config 
