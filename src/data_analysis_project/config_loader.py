@@ -2,6 +2,9 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
 
+# Thư viện tự thêm dùng để đọc file yaml
+import yaml
+
 # Phần này là đường dẫn đến file cấu hình và file thư mục gốc của dự án, không cần đụng vào
 PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent.parent
 DEFAULT_CONFIG_PATH: Path = PROJECT_ROOT / "cau_hinh.yaml"
@@ -56,9 +59,27 @@ class ConfigLoader:
     @staticmethod
     def _read_yaml(path: Path) -> dict[str, Any]:
         """hàm static, nhận vào đường dẫn đến file yaml, chịu trách nhiệm đọc file, 
-        check file config có tồn tại không, check cấu hình có valid hay không, 
-        có thiếu hay không và trả về một dictionary, nếu có lỗi thì raise exception"""
-        raise NotImplementedError
+        check file config có tồn tại không, check cấu hình có valid hay không và 
+        trả về một dictionary, nếu có lỗi thì raise exception"""
+        # check file có tồn tại hay không
+        if not path.is_file():
+            raise ValueError(f"Đường dẫn không phải file: {path}")
+
+        # list các key chính cần phải check:
+        section_list = ["paths", "data_loader", "preprocess", "visualizer"]
+
+        with open(path, "r", encoding="utf-8") as file_config:
+            config = yaml.safe_load(file_config)
+
+        if not isinstance(config, dict):
+            raise ValueError("Cấu hình phải là một dictionary")
+
+        for section in section_list:
+            if section not in config:
+                raise ValueError(f"Cấu hình thiếu section {section}")
+        
+        return config
+
 
     @staticmethod
     def _resolve_paths(paths_section: dict[str, Any], root: Path) -> dict[str, Any]:
