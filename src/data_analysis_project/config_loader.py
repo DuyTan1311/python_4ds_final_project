@@ -19,7 +19,7 @@ class ConfigLoader:
 
     def __init__(self, config_path: str | Path) -> None:
         """Ghi nhớ đường dẫn file yaml và khởi tạo _config về None (chưa đọc file)."""
-        self._config_path = config_path
+        self._config_path = Path(config_path)
         self._config = None
 
     @classmethod
