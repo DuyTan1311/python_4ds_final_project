@@ -124,7 +124,7 @@ class Configurable(ABC):
     @property
     def is_configured(self) -> bool:
         """property trả về trạng thái đã apply config hay chưa"""
-        raise NotImplementedError
+        return self._config is not None
 
     def _require_config(self) -> dict[str, dict[str, Any]]:
         """Hàm được gọi khi class kế thừa Configurable cần lấy dữ liệu từ config,
