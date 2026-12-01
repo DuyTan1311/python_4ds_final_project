@@ -64,7 +64,8 @@ class ConfigLoader:
     def _resolve_paths(paths_section: dict[str, Any], root: Path) -> dict[str, Any]:
         """Hàm có trách nhiệm đổi các đường dẫn tương đối trong section paths của _config load từ file cấu hình
         thành đường dẫn tính từ thư mục gốc của project (PROJECT_ROOT)."""
-        raise NotImplementedError
+        for direction in paths_section:
+            paths_section[direction] = root / paths_section[direction]
 
 
 class Configurable(ABC):
