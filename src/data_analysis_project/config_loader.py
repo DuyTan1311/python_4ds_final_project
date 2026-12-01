@@ -119,7 +119,15 @@ class Configurable(ABC):
     @abstractmethod
     def apply_config(self, config: dict[str, dict[str, Any]]) -> None:
         """hàm trừu tượng, nhận vào một dictionary (config đã được load) và load các section mà class con cần"""
-        raise NotImplementedError
+        result = {}
+        
+        for section_name in self.CONFIG_SECTIONS:
+            if section_name not in config:
+                raise ValueError(f"Cấu hình không có section {section}")
+            result[section_name] = config[section_name]
+
+        self._config = result
+
 
     @property
     def is_configured(self) -> bool:
