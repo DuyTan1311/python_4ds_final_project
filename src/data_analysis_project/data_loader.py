@@ -3,7 +3,7 @@ from typing import Any
 
 import pandas as pd
 
-from config_loader import Configurable
+from .config_loader import Configurable
 
 
 class DataLoader(Configurable):
