@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
+from .exceptions import ConfigError
 
 # Thư viện tự thêm dùng để đọc file yaml
 import yaml
@@ -57,12 +58,12 @@ class ConfigLoader:
         """hàm lấy dữ liệu config theo tên section lưu trong file config, 
         dùng để truyền đúng config cho các class khác, tham số nhận vào là một chuỗi chứa tên của section đó"""
         if not self.is_loaded:
-            raise ValueError("config chưa được load")
+            raise ConfigError("config chưa được load")
 
         config = self.config
         
         if name not in config:
-            raise ValueError(f"Cấu hình không có section {name}")
+            raise ConfigError(f"Cấu hình không có section {name}")
 
         return config[name]
 
@@ -83,7 +84,7 @@ class ConfigLoader:
         trả về một dictionary, nếu có lỗi thì raise exception"""
         # check file có tồn tại hay không
         if not path.is_file():
-            raise ValueError(f"Đường dẫn không phải file: {path}")
+            raise ConfigError(f"Đường dẫn không phải file: {path}")
 
         # list các key chính cần phải check:
         section_list = ["paths", "data_loader", "preprocess", "visualizer"]
@@ -92,11 +93,11 @@ class ConfigLoader:
             config = yaml.safe_load(file_config)
 
         if not isinstance(config, dict):
-            raise ValueError("Cấu hình phải là một dictionary")
+            raise ConfigError("Cấu hình phải là một dictionary")
 
         for section in section_list:
             if section not in config:
-                raise ValueError(f"Cấu hình thiếu section {section}")
+                raise ConfigError(f"Cấu hình thiếu section {section}")
         
         return config
 
@@ -132,6 +133,6 @@ class Configurable(ABC):
         hàm sẽ trả về _config của class đó, nếu _config None (chưa apply config) thì
         raise exception"""
         if self._config is None:
-            raise ValueError("Chưa áp dụng cấu hình")
+            raise ConfigError("Chưa áp dụng cấu hình")
 
         return self._config 
