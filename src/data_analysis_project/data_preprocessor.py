@@ -3,7 +3,7 @@ from typing import Any, Callable
 
 import pandas as pd
 
-from config_loader import Configurable
+from .config_loader import Configurable
 
 
 # đường dẫn đến thư mục interim sẽ được cấu hình trong file cau_hinh.yaml và sẽ được nạp vào _config thông qua apply_config (do DataPipeline lấy từ ConfigLoader) nên khi viết code không cần quan tâm đến
