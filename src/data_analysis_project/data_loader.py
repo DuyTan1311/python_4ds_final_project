@@ -51,7 +51,9 @@ class DataLoader(Configurable):
     @property
     def row_count(self) -> int | None:
         """trả về số hàng của bảng đang cache hiện tại"""
-        raise NotImplementedError
+        if self._last_shape is not None:
+            return self._last_shape[0]
+        return None
 
     @property
     def col_count(self) -> int | None:
