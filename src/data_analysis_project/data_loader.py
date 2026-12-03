@@ -99,7 +99,10 @@ class DataLoader(Configurable):
         validate: str | None = None,
     ) -> pd.DataFrame:
         """hàm hợp nhất 2 bảng, raise exception khi cột được ghép không tồn tại ở cả hai bảng"""
-        raise NotImplementedError
+        if on not in first_df.columns or on not in second_df.columns:
+            raise ConfigError(f"Column {on} does not exist in both DataFrames.")
+        merged_df = pd.merge(first_df, second_df, on=on, how=how, validate=validate)
+        return merged_df
 
     def __repr__(self) -> str:
         """Trả về chuỗi mô tả loader, gồm shape của lần nạp gần nhất (hoặc 'chưa nạp') và đường dẫn file trong _config."""
