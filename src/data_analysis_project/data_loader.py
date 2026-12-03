@@ -20,7 +20,12 @@ class DataLoader(Configurable):
     def __init__(self) -> None:
         """Khởi tạo _config và _last_shape về None,
         cấu hình được đưa vào sau, qua apply_config do DataPipeline gọi."""
-        raise NotImplementedError
+        super().__init__()
+        self._last_shape = None
+        self._config = None
+        self._encoding = ""
+        self._paths = {}
+        self._is_configured = False
 
     def apply_config(self, config: dict[str, dict[str, Any]]) -> None:
         """Nhận một dict chứa các section mà class cần và gán nó vào các thuộc tính cần thiết"""
