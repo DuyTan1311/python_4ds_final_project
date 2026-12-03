@@ -10,7 +10,7 @@ from .exceptions import ConfigError
 class DataLoader(Configurable):
     """Đọc các file csv thô trong thư mục raw/ và hợp nhất thành một DataFrame."""
 
-    CONFIG_SECTIONS: tuple[str, ...] = ("data_loader",)
+    CONFIG_SECTIONS: tuple[str, ...] = ("data_loader", "paths")
     _last_shape: tuple[int, int] | None # cache lại số dòng và số cột của bảng vừa được xử lý
 
     # -- thuộc tính nạp từ config
@@ -33,7 +33,12 @@ class DataLoader(Configurable):
         # check xem có đủ các key raw_dir, encoding hay không bằng hàm check_key của Configurable
         # nếu đủ key (hàm check_key không raise exception) thì gán vào các thuộc tính nhận từ config tương ứng ở trên
         # với raw_dir là config đường dẫn thì bỏ vào trong _paths
-        raise NotImplementedError
+        self.check_key(["raw_dir", "encoding"], config)
+        self._config = config
+        self._encoding = str(config["data_loader"]["encoding"])
+        self._paths = {"raw_dir": Path(config["paths"]["raw_dir"])}
+        self._is_configured = True
+
 
     def nap_du_lieu(self, duong_dan: str | Path) -> pd.DataFrame:
         """API public, nhận vào đường dẫn thư mục raw/ mà trả về một dataframe sẵn sàng cho bước làm sạch"""
