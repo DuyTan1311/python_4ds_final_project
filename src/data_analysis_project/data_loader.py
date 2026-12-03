@@ -58,7 +58,9 @@ class DataLoader(Configurable):
     @property
     def col_count(self) -> int | None:
         """trả về số cột của bảng đang cache hiện tại"""
-        raise NotImplementedError
+        if self._last_shape is not None:
+            return self._last_shape[1]
+        return None
 
     def _locate_files(self, thu_muc: Path, file_names: list[str]) -> list[Path]:
         """hàm nhận vào đường dẫn thư mục raw/ và tên file csv để ghép đường dẫn, 
