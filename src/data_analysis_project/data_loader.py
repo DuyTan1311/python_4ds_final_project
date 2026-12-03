@@ -46,7 +46,7 @@ class DataLoader(Configurable):
         # đọc từng file csv
         # merge bảng
         # trả về dataframe hoàn chỉnh
-        raise NotImplementedError
+        
 
     @property
     def row_count(self) -> int | None:
@@ -61,7 +61,18 @@ class DataLoader(Configurable):
     def _locate_files(self, thu_muc: Path, file_names: list[str]) -> list[Path]:
         """hàm nhận vào đường dẫn thư mục raw/ và tên file csv để ghép đường dẫn, 
         check valid và trả về list đường dẫn trỏ đến file csv"""
-        raise NotImplementedError
+        if not thu_muc.exists():
+            raise ConfigError(f"Folder {thu_muc} does not exist.")
+        if not thu_muc.is_dir():
+            raise ConfigError(f"Path {thu_muc} is not a directory.")
+        duong_dan_file = []
+        for file_name in file_names:
+            file_path = thu_muc / file_name
+            if not file_path.is_file():
+                raise ConfigError(f"File {file_path} does not exist.")
+            duong_dan_file.append(file_path)
+        return duong_dan_file
+
 
     def _read_csv(
         self,
