@@ -69,7 +69,7 @@ class Configurable(ABC):
     toàn bộ các class kế thừa cần khai báo rõ tên của các section cần load tại CONFIG_SECTIONS"""
 
     CONFIG_SECTIONS: tuple[str, ...] = ()
-    _config: dict[str, dict[str, Any]] | None
+    _is_configured: bool
 
     @abstractmethod
     def apply_config(self, config: dict[str, dict[str, Any]]) -> None:
@@ -81,8 +81,7 @@ class Configurable(ABC):
         """property trả về trạng thái đã apply config hay chưa"""
         raise NotImplementedError
 
-    def _require_config(self) -> dict[str, dict[str, Any]]:
-        """Hàm được gọi khi class kế thừa Configurable cần lấy dữ liệu từ config,
-        hàm sẽ trả về _config của class đó, nếu _config None (chưa apply config) thì
-        raise exception"""
+    @staticmethod
+    def check_key(key_list: list[str], config: dict[str, dict[str, Any]]):
+        """hàm check xem config của một class có đủ các key hay không"""
         raise NotImplementedError

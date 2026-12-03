@@ -18,13 +18,21 @@ class DataPreprocessor(Configurable):
     _current: pd.DataFrame | None # dataframe đang được xử lý
     _step_log: list[dict[str, Any]] # danh sách lưu log mỗi lần chạy một bước làm sạch
 
+    # -- thuộc tính nạp từ config
+    _save_interim: bool # flag bật/tắt ghi file csv trung gian, được nạp vào bằng apply_config
+    _paths: dict[str, Path] # các đường dẫn thư mục, được nạp vào bằng apply_config
+
     def __init__(self) -> None:
         """Khởi tạo _config, _raw, _current về None, _step_log về danh sách rỗng.
         Cấu hình được đưa vào sau, qua apply_config do DataPipeline gọi."""
         raise NotImplementedError
 
     def apply_config(self, config: dict[str, dict[str, Any]]) -> None:
-        """Nhận các section nằm trong CONFIG_SECTIONS (do DataPipeline lấy từ ConfigLoader) và lưu vào _config."""
+        """Nhận một dict chứa các section mà class cần và gán nó vào các thuộc tính cần thiết"""
+        # note: tham số config của hàm này là dictionary chứa các config đã phù hợp với class này
+        # check xem có đủ các key external_dir, interim_dir, processed_dir, save_interim hay không bằng hàm check_key của Configurable
+        # nếu đủ key (hàm check_key không raise exception) thì gán vào các thuộc tính nhận từ config tương ứng ở trên
+        # với external_dir, interim_dir, processed_dir là các config đường dẫn thì gộp vào trong _paths
         raise NotImplementedError
 
     @property
