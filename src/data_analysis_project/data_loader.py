@@ -46,7 +46,36 @@ class DataLoader(Configurable):
         # đọc từng file csv
         # merge bảng
         # trả về dataframe hoàn chỉnh
-        
+        self._last_shape = None # reset trước khi nạp dữ liệu mới
+        if not self.is_configured:
+            raise ConfigError("DataLoader is not configured. Please call apply_config first.")
+        duong_dan = Path(duong_dan)
+        if not duong_dan.is_absolute(): 
+            duong_dan = self._paths["raw_dir"] / duong_dan
+        DATASET_FILES = [
+            "olist_orders_dataset.csv",
+            "olist_order_items_dataset.csv",
+            "olist_products_dataset.csv",
+        ]
+        file_paths = self._locate_files(duong_dan, DATASET_FILES)
+        # Đọc từng file
+        df_orders = self._read_csv(file_paths[0], key_columns=["order_id"])
+        df_order_items = self._read_csv(file_paths[1], key_columns=["order_id", "product_id"])
+        df_products = self._read_csv(file_paths[2], key_columns=["product_id"])
+        # Merge bảng
+        merged_df = df_orders
+        merged_df = self._merge_tables(
+            first_df=merged_df,
+            second_df=df_order_items,
+            on="order_id"
+        )
+        merged_df = self._merge_tables(
+            first_df=merged_df,
+            second_df=df_products,
+            on="product_id"
+        )
+        self._last_shape = merged_df.shape
+        return merged_df
 
     @property
     def row_count(self) -> int | None:
