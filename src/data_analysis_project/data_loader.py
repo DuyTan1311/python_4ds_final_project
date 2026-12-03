@@ -80,7 +80,14 @@ class DataLoader(Configurable):
         key_columns: list[str] | None = None,
     ) -> pd.DataFrame:
         """hàm đọc một file csv và trả về dataframe"""
-        raise NotImplementedError
+        if not file_path.exists():
+            raise ConfigError(f"File {file_path} does not exist.")
+        df = pd.read_csv(file_path, encoding=self._encoding)
+        if key_columns is not None:
+            for col in key_columns:
+                if col not in df.columns:
+                    raise ConfigError(f"Column {col} does not exist in file {file_path}.")
+        return df
 
     def _merge_tables(
         self,
@@ -96,4 +103,6 @@ class DataLoader(Configurable):
 
     def __repr__(self) -> str:
         """Trả về chuỗi mô tả loader, gồm shape của lần nạp gần nhất (hoặc 'chưa nạp') và đường dẫn file trong _config."""
-        raise NotImplementedError
+        shape = self._last_shape if self._last_shape is not None else "not loaded"
+        raw_dir = self._paths.get("raw_dir", "not configured")
+        return f"DataLoader(shape={shape}, raw_dir={raw_dir})"
