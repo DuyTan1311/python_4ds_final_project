@@ -21,21 +21,27 @@ class DataPreprocessor(Configurable):
     def __init__(self) -> None:
         """Khởi tạo _config, _raw, _current về None, _step_log về danh sách rỗng.
         Cấu hình được đưa vào sau, qua apply_config do DataPipeline gọi."""
-        raise NotImplementedError
+        self._config,self._raw,self._current=None,None,None
+        self._step_log=[]
 
     def apply_config(self, config: dict[str, dict[str, Any]]) -> None:
         """Nhận các section nằm trong CONFIG_SECTIONS (do DataPipeline lấy từ ConfigLoader) và lưu vào _config."""
-        raise NotImplementedError
+        chosen={}
+        for section in CONFIG_SECTIONS:
+            if section not in config: raise ConfigError(f"Cau hinh bi thieu section {section}")
+            chosen[section] = config[section]
+        self._config=chosen
 
     @property
     def raw_dataframe(self) -> pd.DataFrame | None:
         """thuộc tính read only, bên ngoài có thể gọi vào để xem dataframe raw nhưng không thể sửa"""
-        raise NotImplementedError
+        if self.raw is None: raise PipelineError("Chua co bang tho, can lam_sach truoc")
+        return self._raw.copy()
 
     @property
     def step_log(self) -> list[dict[str, Any]]:
         """thuộc tính trả về một bản copy của _step_log"""
-        raise NotImplementedError
+        return self._step_log.copy()
 
     def lam_sach(self, df: pd.DataFrame) -> pd.DataFrame:
         """API public duy nhất, DataPipeline chỉ cần gọi hàm này để làm sạch toàn bộ dữ liệu thô, 
@@ -109,4 +115,11 @@ class DataPreprocessor(Configurable):
     @staticmethod
     def describe(df: pd.DataFrame) -> dict[str, int]:
         """Trả về thông số của dataframe: số dòng, số cột, số ô NaN (dùng để ghi log trước/sau mỗi bước)."""
-        raise NotImplementedError
+        bang_thieu = df.isna()               # bảng True/False: ô nào thiếu thì True
+        thieu_moi_cot = bang_thieu.sum()     # đếm số True của TỪNG cột
+        tong_thieu = thieu_moi_cot.sum()
+        return {
+            "so_dong": len(df),
+            "so_cot": len(df.columns),
+            "so_o_thieu": int(tong_thieu),
+        }
