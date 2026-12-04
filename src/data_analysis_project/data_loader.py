@@ -4,6 +4,7 @@ from typing import Any
 import pandas as pd
 
 from .config_loader import Configurable
+from .exceptions import ConfigError
 
 
 class DataLoader(Configurable):
@@ -12,13 +13,21 @@ class DataLoader(Configurable):
     CONFIG_SECTIONS: tuple[str, ...] = ("data_loader",)
     _last_shape: tuple[int, int] | None # cache lại số dòng và số cột của bảng vừa được xử lý
 
+    # -- thuộc tính nạp từ config
+    _encoding: str # bảng mã khi đọc file csv, lấy từ section data_loader, được nạp vào bằng apply_config
+    _paths: dict[str, Path] # các đường dẫn thư mục, được nạp vào bằng apply_config
+
     def __init__(self) -> None:
         """Khởi tạo _config và _last_shape về None,
         cấu hình được đưa vào sau, qua apply_config do DataPipeline gọi."""
         raise NotImplementedError
 
     def apply_config(self, config: dict[str, dict[str, Any]]) -> None:
-        """Nhận các section nằm trong CONFIG_SECTIONS (do DataPipeline lấy từ ConfigLoader) và lưu vào _config."""
+        """Nhận một dict chứa các section mà class cần và gán nó vào các thuộc tính cần thiết"""
+        # note: tham số config của hàm này là dictionary chứa các config đã phù hợp với class này
+        # check xem có đủ các key raw_dir, encoding hay không bằng hàm check_key của Configurable
+        # nếu đủ key (hàm check_key không raise exception) thì gán vào các thuộc tính nhận từ config tương ứng ở trên
+        # với raw_dir là config đường dẫn thì bỏ vào trong _paths
         raise NotImplementedError
 
     def nap_du_lieu(self, duong_dan: str | Path) -> pd.DataFrame:
