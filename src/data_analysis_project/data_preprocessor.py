@@ -82,24 +82,40 @@ class DataPreprocessor(Configurable):
         # có vài dòng có thời gian khách nhận hàng trước thời gian giao cho bên vận chuyển, mấy dòng này cũng bỏ luôn
         raise NotImplementedError
 
-    def _fix_freight(self, df: pd.DataFrame) -> pd.DataFrame:
-        """hàm xử lý các lỗi về phí ship(freight)"""
-        # có các đơn có phí ship cao gấp nhiều lần giá trị đơn, bỏ luôn cột phí ship ra khỏi bảng vì bài toán này không cần
-        raise NotImplementedError
-
     def _remove_price_outliers(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm loại bỏ outlier khỏi cột giá tiền"""
-        # có một số sản phẩm có giá tiền quá lớn, có thể loại bỏ outlier bằng IQR hoặc bất kỳ phương pháp nào khác nếu tốt hơn (tùy người viết code)
+        # có một số sản phẩm có giá tiền quá lớn, có thể loại bỏ outlier bằng IQR
+        # nhớ loại bỏ theo ngành hàng (categories) nha, không phải trên toàn tập dữ liệu đâu
         raise NotImplementedError
 
     def _filter_months(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm xử lý các tháng có số đơn hàng quá thấp"""
-        # có các tháng có số đơn hàng quá thấp, cần bỏ luôn các đơn thuộc tháng này để tránh nhiễu
+        # có các tháng có số đơn hàng quá thấp (< 200 đơn), cần bỏ luôn các đơn thuộc tháng này để tránh nhiễu
         raise NotImplementedError
 
     def _filter_categories(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm xử lý các ngành hàng có số đơn hàng quá thấp"""
         # có một số ngành hàng với số đơn quá ít, gộp danh mục các ngành đó lại thành 'other_categories', kể cả mục 'unknown' ở trên cũng gộp vào đây
+        raise NotImplementedError
+
+    def _filter_order_status(self, df: pd.DataFrame) -> pd.DataFrame:
+        """hàm lọc các đơn hàng theo trạng thái đơn"""
+        # chỉ giữ lại các dòng có order_status là 'delivered', các dòng khác bỏ
+        raise NotImplementedError
+
+    def _drop_columns(self, df: pd.DataFrame) -> pd.DataFrame:
+        """hàm bỏ các cột không cần thiết cho bài toán"""
+        # danh sách các cột cần bỏ
+        cols_to_drop = [
+            'seller_id', 'freight_value',
+            'product_name_lenght', 'product_name_length',
+            'product_description_lenght', 'product_description_length',
+            'product_photos_qty', 'product_weight_g',
+            'product_length_cm', 'product_height_cm', 'product_width_cm',
+            'order_approved_at',
+            'order_delivered_carrier_date', 'order_delivered_customer_date',
+            'order_estimated_delivery_date', 'shipping_limit_date',
+        ]
         raise NotImplementedError
 
     def _run_step(
