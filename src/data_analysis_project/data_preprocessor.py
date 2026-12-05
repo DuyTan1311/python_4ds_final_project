@@ -221,8 +221,10 @@ class DataPreprocessor(Configurable):
     def _export_interim(self, df: pd.DataFrame, file_name: str) -> None:
         """hàm xuất dataframe trung gian sang thư mục interim dưới dạng file csv, 
         tên file được truyền vào từ tham số đầu vào"""
-        if not self._is_configured: raise ConfigError # check nếu chưa nạp cấu hình thì cần nạp qua apply_config trước
-        if self._save_interim==False: return 
+        if not self._is_configured: 
+            raise ConfigError('DataPreprocessor chua nap cau hinh') # check nếu chưa nạp cấu hình thì cần nạp qua apply_config trước
+        if not self._save_interim: 
+            return 
         path=Path(self._paths["interim_dir"])
         path.mkdir(parents=True, exist_ok=True)
         df.to_csv(path/file_name, index=False)
@@ -230,7 +232,9 @@ class DataPreprocessor(Configurable):
     def _export_processed(self, df: pd.DataFrame, file_name: str) -> None:
         """hàm xuất dataframe đã làm sạch hoàn chỉnh (sau bước cuối cùng) sang thư mục processed dưới dạng file csv, 
         tên file được truyền vào từ tham số đầu vào"""
-        if not self._is_configured: raise ConfigError # check nếu chưa nạp cấu hình thì cần nạp qua apply_config trước
+        if not self._is_configured: 
+            raise ConfigError('DataPreprocessor chua nap cau hinh') # check nếu chưa nạp cấu hình thì cần nạp qua apply_config trước
+        
         path=Path(self._paths["processed_dir"])
         path.mkdir(parents=True, exist_ok=True)
         df.to_csv(path/file_name, index=False)
