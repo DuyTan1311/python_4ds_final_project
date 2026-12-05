@@ -80,12 +80,13 @@ class DataPreprocessor(Configurable):
         steps=[
             ("_convert_datetime", self._convert_datetime),
             ("_handle_missing_values", self._handle_missing_values),
+            ("_filter_order_status", self._filter_order_status),
             ("_normalize_categories", self._normalize_categories),
             ("_fix_time_logic", self._fix_time_logic),
-            ("_fix_freight", self._fix_freight),
+            ("_drop_columns", self._drop_columns),
             ("_remove_price_outliers", self._remove_price_outliers),
             ("_filter_months", self._filter_months),
-            ("_filter_categories", self._filter_categories)
+            ("_filter_categories", self._filter_categories),
         ]
         for name,function in steps: self._current=self._run_step(name,function,self._current) 
         self._export_processed(self._current,"df.csv")
@@ -113,9 +114,9 @@ class DataPreprocessor(Configurable):
         # với cột product_category_name, gán nhãn 'unknown' cho các giá trị NaN
         # với giá trị NaN ở cột order_delivered_customer_data, chỉ lọc lấy các dòng có order_status là 'delivered', các dòng khác bỏ
         df["product_category_name"]=df["product_category_name"].fillna("unknown")
-        NaN_in_df=df["order_delivered_customer_date"].isna()
+        has_NaN=df["order_delivered_customer_date"].isna()
         is_delivered=df["order_status"]=="delivered"
-        df=df.drop(df[NaN_in_df & ~is_delivered].index) # giữ lại 'delivered' & NaN và các dòng k phải là NaN
+        df=df.drop(df[has_NaN & ~is_delivered].index) # giữ lại 'delivered' & NaN và các dòng k phải là NaN
         return df
 
     def _normalize_categories(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -138,15 +139,10 @@ class DataPreprocessor(Configurable):
         df=df.drop(df[(giao_vc<duyet) | (khach_nhan < giao_vc)].index)
         return df
 
-    def _fix_freight(self, df: pd.DataFrame) -> pd.DataFrame:
-        """hàm xử lý các lỗi về phí ship(freight)"""
-        # có các đơn có phí ship cao gấp nhiều lần giá trị đơn, bỏ luôn cột phí ship ra khỏi bảng vì bài toán này không cần
-        df=df.drop(columns=["freight_value"])
-        return df
-
     def _remove_price_outliers(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm loại bỏ outlier khỏi cột giá tiền"""
-        # có một số sản phẩm có giá tiền quá lớn, có thể loại bỏ outlier bằng IQR hoặc bất kỳ phương pháp nào khác nếu tốt hơn (tùy người viết code)
+        # có một số sản phẩm có giá tiền quá lớn, có thể loại bỏ outlier bằng IQR
+        # nhớ loại bỏ theo ngành hàng (categories) nha, không phải trên toàn tập dữ liệu đâu
         k=1.5 # giả sử hệ số kéo dài
         q1=df["price"].quantile(0.25)
         q3=df["price"].quantile(0.75)
@@ -160,10 +156,10 @@ class DataPreprocessor(Configurable):
     #hai hàm filter sử dụng số lần khách đặt hàng, dựa trên thời gian từ "order_purchase_timestamp"
     def _filter_months(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm xử lý các tháng có số đơn hàng quá thấp"""
-        # có các tháng có số đơn hàng quá thấp, cần bỏ luôn các đơn thuộc tháng này để tránh nhiễu
-        low_orders=670 # giả sử các tháng có số đơn hàng quá thấp hơn low_orders đơn
+        # có các tháng có số đơn hàng quá thấp (< 200 đơn), cần bỏ luôn các đơn thuộc tháng này để tránh nhiễu
+        low_orders=200 # giả sử các tháng có số đơn hàng quá thấp hơn low_orders đơn
         thang=df["order_purchase_timestamp"].dt.to_period("M")
-        so_don = df.groupby(thang)["order_id"].nunique() # đếm đơn mỗi tháng
+        so_don=df.groupby(thang)["order_id"].nunique() # đếm đơn mỗi tháng
         thang_du=so_don[so_don >= low_orders].index
         df=df[thang.isin(thang_du)]
         return df
@@ -171,13 +167,36 @@ class DataPreprocessor(Configurable):
     def _filter_categories(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm xử lý các ngành hàng có số đơn hàng quá thấp"""
         # có một số ngành hàng với số đơn quá ít, gộp danh mục các ngành đó lại thành 'other_categories', kể cả mục 'unknown' ở trên cũng gộp vào đây
-        df=df.copy()
+        df=df.copy() # đè lên
         nganh = df["product_category_name"]
         so_don = df.groupby("product_category_name")["order_id"].nunique()   # số đơn mỗi ngành
         gop = nganh.isin(so_don[so_don < 30].index) | (nganh == "unknown")
         df.loc[gop, "product_category_name"]="other_categories"
         return df
 
+    def _filter_order_status(self, df: pd.DataFrame) -> pd.DataFrame:
+        """hàm lọc các đơn hàng theo trạng thái đơn"""
+        # chỉ giữ lại các dòng có order_status là 'delivered', các dòng khác bỏ
+        is_delivered=df["order_status"]=="delivered"
+        df=df[is_delivered]
+        return df
+
+    def _drop_columns(self, df: pd.DataFrame) -> pd.DataFrame:
+        """hàm bỏ các cột không cần thiết cho bài toán"""
+        # danh sách các cột cần bỏ
+        cols_to_drop = [
+            'seller_id', 'freight_value',
+            'product_name_lenght', 'product_name_length',
+            'product_description_lenght', 'product_description_length',
+            'product_photos_qty', 'product_weight_g',
+            'product_length_cm', 'product_height_cm', 'product_width_cm',
+            'order_approved_at',
+            'order_delivered_carrier_date', 'order_delivered_customer_date',
+            'order_estimated_delivery_date', 'shipping_limit_date',
+        ]
+        df=df.drop(columns=cols_to_drop, errors="ignore")
+        return df
+    
     def _run_step(
         self,
         name: str,
