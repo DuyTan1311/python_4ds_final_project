@@ -130,5 +130,7 @@ class Configurable(ABC):
     @staticmethod
     def check_key(key_list: list[str], config: dict[str, dict[str, Any]]):
         """hàm check xem config của một class có đủ các key hay không"""
-        raise NotImplementedError
+        for key in key_list:
+            if key not in config:
+                raise ConfigError(f"Cấu hình thiếu {key}")
 
