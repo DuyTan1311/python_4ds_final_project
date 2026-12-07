@@ -19,12 +19,7 @@ class AOVAnalyzer(Configurable):
 
     # -- thuộc tính nạp từ config (section analysis), được nạp vào bằng apply_config
     _threshold_quantile: float  # phân vị dùng làm ngưỡng kích cầu (0.75)
-    _col_order_id: str  # tên cột mã đơn hàng
-    _col_category: str  # tên cột ngành hàng
-    _col_time: str  # tên cột thời điểm đặt hàng
-    _col_price: str  # tên cột giá tiền
-    _col_net_aov: str  # tên cột kết quả Net AOV trong bảng gom theo đơn
-    _col_spend: str  # tên cột kết quả category spend trong bảng gom theo (đơn, ngành)
+    _columns: dict[str, str]  # tên các cột, key: "order_id", "category", "time", "price", "net_aov", "spend"
 
     def __init__(self) -> None:
         """Khởi tạo _df, _order_table, _order_category_table về None, _thresholds về dict rỗng,
@@ -37,6 +32,7 @@ class AOVAnalyzer(Configurable):
         # check_key(CONFIG_SECTIONS, config), rồi check_key các key trong config["analysis"]:
         #   threshold_quantile, col_order_id, col_category, col_time, col_price, col_net_aov, col_spend
         # threshold_quantile phải nằm trong khoảng (0, 1), nếu không thì raise ConfigError
+        # _columns lấy từ các key col_* trong yaml và gộp vào thành một dict
         # đánh dấu _is_configured = True
         raise NotImplementedError
 
@@ -50,7 +46,7 @@ class AOVAnalyzer(Configurable):
         raise NotImplementedError
 
     def input_cleaned_dataframe(self, df: pd.DataFrame) -> None:
-        """Nhận dataframe đã làm sạch, kiểm tra đủ các cột cần dùng, gán vào _df
+        """Nhận vào dataframe đã làm sạch, kiểm tra đủ các cột cần dùng, gán vào _df
         và reset toàn bộ cache (hai bảng và _thresholds) của lần phân tích trước."""
         # các cột bắt buộc: _col_order_id, _col_category, _col_time, _col_price
         # thiếu cột nào thì raise PipelineError, gom các cột thiếu để báo một lần
@@ -58,15 +54,15 @@ class AOVAnalyzer(Configurable):
         raise NotImplementedError
 
     def calculate_net_aov(self) -> pd.Series:
-        """Gom _df theo order_id, lưu bảng đã gom vào _order_table và trả về Series Net AOV
-        (tổng price của mỗi đơn, index là order_id)."""
-        # bảng gom giữ thêm _col_time (lấy giá trị đầu tiên của mỗi đơn) để DataVisualizer vẽ theo thời gian
+        """Gom _df theo order_id, thêm cột net_aov (tổng price của đơn) vào bảng gom,
+        lưu bảng đó vào _order_table và trả về chính cột net_aov dưới dạng Series (index là order_id)."""
+        # bảng gom giữ thêm cột _col_time (lấy giá trị đầu tiên của mỗi đơn) để DataVisualizer vẽ theo thời gian
         # raise lỗi nếu chưa apply_config hoặc chưa input_cleaned_dataframe
         raise NotImplementedError
 
     def calculate_category_spend(self) -> pd.Series:
-        """Gom _df theo cặp (order_id, ngành hàng), lưu bảng đã gom vào _order_category_table
-        và trả về Series category_spend (tổng price của đơn đó trong ngành đó)."""
+        """Gom _df theo cặp (order_id, ngành hàng), thêm cột category_spend (tổng price của đơn đó trong ngành đó)
+        vào bảng gom, lưu bảng đó vào _order_category_table và trả về chính cột category_spend dưới dạng Series."""
         # raise lỗi nếu chưa apply_config hoặc chưa input_cleaned_dataframe
         raise NotImplementedError
 
