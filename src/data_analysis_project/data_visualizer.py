@@ -17,16 +17,16 @@ class DataVisualizer(Configurable):
     """Vẽ các biểu đồ từ bảng kết quả của AOVAnalyzer và xuất thành file png vào thư mục chỉ định,
     không dùng plt.show(). Class chỉ giao tiếp với DataPipeline, không biết AOVAnalyzer."""
 
-    CONFIG_SECTIONS: tuple[str, ...] = ("visualizer", "analysis")
+    CONFIG_SECTIONS: tuple[str, ...] = ("visualizer", "analysis", "paths")
 
     # nhãn nhận diện loại bảng, dùng làm key của _charts_by_table
     TABLE_ORDER: str = "order"  # bảng gom theo đơn hàng
     TABLE_CATEGORY: str = "category"  # bảng gom theo (đơn, ngành hàng)
 
-    # danh sách biểu đồ của từng loại bảng: nhãn bảng -> [(tên file không đuôi, hàm vẽ nhận df trả Figure)]
+    # dict danh sách biểu đồ của từng loại bảng: "loại bảng" -> list gồm các tuple ("tên file", hàm vẽ biểu đồ)
     _charts_by_table: dict[str, list[tuple[str, Callable[[pd.DataFrame], Figure]]]]
 
-    # -- thuộc tính nạp từ config (section visualizer), được nạp vào bằng apply_config
+    # thuộc tính nạp từ config (section visualizer), được nạp vào bằng apply_config
     _file_format: str  # đuôi file xuất biểu đồ (png)
     _figure_size: tuple[float, float]  # [rộng, cao], đơn vị inch
     _dpi: int
@@ -34,18 +34,18 @@ class DataVisualizer(Configurable):
     _top_n_categories: int  # số ngành chi tiêu cao nhất được đưa vào boxplot và histogram theo ngành
     _hist_bins: int  # số bin của histogram
 
-    # -- thuộc tính nạp từ config (section analysis), dùng để nhận biết bảng và lấy cột
-    _col_category: str  # tên cột ngành hàng
-    _col_time: str  # tên cột thời điểm đặt hàng
-    _col_net_aov: str  # tên cột Net AOV (có trong bảng theo đơn)
-    _col_spend: str  # tên cột category spend (có trong bảng theo đơn x ngành)
+    # thuộc tính nạp từ config (section analysis), dùng để nhận biết bảng và lấy cột
+    _columns: dict[str, str]  # các cột trong có key dạng col_* thì gộp vào đây
+
+    # thuộc tính nạp từ config (section paths)
+    _paths: dict[str, Path]  # các đường dẫn thư mục, được nạp vào bằng apply_config
 
     def __init__(self) -> None:
-        """Khởi tạo các thuộc tính cấu hình về giá trị rỗng, _is_configured về False và dựng _charts_by_table
-        (mỗi biểu đồ là một cặp tên file, hàm vẽ). Cấu hình được đưa vào sau, qua apply_config do DataPipeline gọi."""
+        """Khởi tạo các thuộc tính cấu hình về giá trị rỗng (_columns, _paths về dict rỗng),
+        _is_configured về False và dựng _charts_by_table (mỗi biểu đồ là một cặp tên file, hàm vẽ).
+        Cấu hình được đưa vào sau, qua apply_config do DataPipeline gọi."""
         # biểu đồ dùng chung một hàm nhưng khác tham số (log, aggfunc) thì bọc bằng lambda:
-        #   ("net_aov_phan_bo_log", lambda df: self._plot_net_aov_distribution(df, log=True))
-        #
+        # ("net_aov_phan_bo_log", lambda df: self._plot_net_aov_distribution(df, log=True))
         # TABLE_ORDER:
         #   net_aov_phan_bo, net_aov_phan_bo_log, net_aov_ecdf, net_aov_violin_thang,
         #   heatmap_so_don_thu_gio, heatmap_trung_vi_thu_gio, net_aov_hist_thang, doanh_thu_thang
@@ -58,6 +58,9 @@ class DataVisualizer(Configurable):
         # check_key(CONFIG_SECTIONS, config)
         # check_key(["file_format", "figure_size", "dpi", "palette", "top_n_categories", "hist_bins"], config["visualizer"])
         # check_key(["col_category", "col_time", "col_net_aov", "col_spend"], config["analysis"])
+        # check_key(["figure_dir"], config["paths"])
+        # _columns lấy từ các key col_* trong yaml và gộp vào thành một dict
+        # các đường dẫn trong section paths thì gộp vào dict _paths
         # đánh dấu _is_configured = True
         raise NotImplementedError
 
@@ -66,17 +69,18 @@ class DataVisualizer(Configurable):
         vẽ toàn bộ biểu đồ của bảng đó, lưu png vào thu_muc_ra và trả về danh sách đường dẫn các file đã lưu."""
         # raise ConfigError nếu chưa apply_config
         # loai = self._detect_table_type(df), rồi lặp qua self._charts_by_table[loai]:
-        #   fig = ham_ve(df); lưu bằng _save_figure
+        # fig = ham_ve(df); lưu bằng _save_figure
         raise NotImplementedError
 
     def _detect_table_type(self, df: pd.DataFrame) -> str:
-        """Nhận biết df là bảng gì dựa vào cột: có _col_net_aov thì trả TABLE_ORDER,
-        có _col_spend thì trả TABLE_CATEGORY, không khớp loại nào thì raise PipelineError kèm danh sách cột đang có."""
+        """Nhận biết df là bảng gì dựa vào cột: có _columns["col_net_aov"] thì trả TABLE_ORDER,
+        có _columns["spend"] thì trả TABLE_CATEGORY, không khớp loại nào thì raise PipelineError kèm danh sách cột đang có."""
         raise NotImplementedError
 
     def _add_time_columns(self, df: pd.DataFrame) -> pd.DataFrame:
         """Trả về bản copy của df có thêm các cột tháng, thứ trong tuần và giờ,
-        tách từ cột thời điểm đặt hàng (_col_time), dùng cho biểu đồ theo mùa vụ."""
+        tách từ cột thời điểm đặt hàng (_columns["col_time"]) gồm cả ngày tháng năm và giờ trong một ô, dùng cho biểu đồ theo mùa vụ."""
+        # ví dụ cột gốc có giá trị 2018-03-14 15:42:07 thì phải tách thành các cột tháng, ngày, giờ, thứ riêng
         raise NotImplementedError
 
     def _save_figure(self, fig: Figure, file_name: str, thu_muc_ra: Path) -> Path:
@@ -84,7 +88,7 @@ class DataVisualizer(Configurable):
         tự tạo thư mục nếu chưa có, đóng figure bằng plt.close rồi trả về đường dẫn file đã lưu."""
         raise NotImplementedError
 
-    # -- biểu đồ của bảng theo đơn (TABLE_ORDER)
+    # biểu đồ của bảng theo đơn (TABLE_ORDER)
 
     def _plot_net_aov_distribution(self, df: pd.DataFrame, log: bool) -> Figure:
         """Phân bố Net AOV toàn sàn bằng histogram; log=True thì dùng thang log."""
@@ -110,7 +114,7 @@ class DataVisualizer(Configurable):
         """Biểu đồ cột tổng doanh thu (tổng Net AOV) của từng tháng."""
         raise NotImplementedError
 
-    # -- biểu đồ của bảng theo (đơn, ngành) (TABLE_CATEGORY)
+    # biểu đồ của bảng theo (đơn, ngành) (TABLE_CATEGORY)
 
     def _plot_top_category_boxplot(self, df: pd.DataFrame) -> Figure:
         """Boxplot category spend của _top_n_categories ngành có tổng chi tiêu cao nhất."""

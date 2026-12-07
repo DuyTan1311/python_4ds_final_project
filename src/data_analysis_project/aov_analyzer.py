@@ -19,7 +19,7 @@ class AOVAnalyzer(Configurable):
 
     # -- thuộc tính nạp từ config (section analysis), được nạp vào bằng apply_config
     _threshold_quantile: float  # phân vị dùng làm ngưỡng kích cầu (0.75)
-    _columns: dict[str, str]  # tên các cột, key: "order_id", "category", "time", "price", "net_aov", "spend"
+    _columns: dict[str, str]  # các cột trong có key dạng col_* thì gộp vào đây
 
     def __init__(self) -> None:
         """Khởi tạo _df, _order_table, _order_category_table về None, _thresholds về dict rỗng,
