@@ -35,7 +35,7 @@ class DataLoader(Configurable):
         self.check_key(["encoding"], config["data_loader"])
         self.check_key(["raw_dir"], config["paths"])
 
-        self._encoding = str(config["data_loader"]["encoding"])
+        self._encoding = config["data_loader"]["encoding"]
         self._paths = {"raw_dir": config["paths"]["raw_dir"]}
         self._is_configured = True
 
