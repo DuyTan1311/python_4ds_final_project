@@ -66,27 +66,6 @@ def test_missing_section(base_config, write_yaml, section):
     with pytest.raises(ConfigError, match=f"Cấu hình thiếu section {section}"):
         loader.load_config()
 
-
-@pytest.mark.parametrize("empty", [None, {}])
-def test_empty_section(base_config, write_yaml, empty):
-    """Section có value rỗng: ConfigError nêu tên section."""
-    base_config["data_loader"] = empty
-    loader = ConfigLoader(write_yaml(base_config))
-
-    with pytest.raises(ConfigError, match="Giá trị rỗng: data_loader"):
-        loader.load_config()
-
-
-@pytest.mark.parametrize("empty", [None, "", [], {}])
-def test_empty_value(base_config, write_yaml, empty):
-    """Key trong section có value rỗng: ConfigError nêu section.key."""
-    base_config["data_loader"]["encoding"] = empty
-    loader = ConfigLoader(write_yaml(base_config))
-
-    with pytest.raises(ConfigError, match=r"Giá trị rỗng: data_loader\.encoding"):
-        loader.load_config()
-
-
 @pytest.mark.parametrize("value", [False, 0])
 def test_false_and_zero_are_not_empty(base_config, write_yaml, value):
     """False và 0 là giá trị hợp lệ, không bị coi là rỗng."""

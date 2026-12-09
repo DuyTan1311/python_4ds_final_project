@@ -89,8 +89,15 @@ class ConfigLoader:
         # list các key chính cần phải check:
         section_list = ["paths", "data_loader", "preprocess", "visualizer"]
 
-        with open(path, "r", encoding="utf-8") as file_config:
-            config = yaml.safe_load(file_config)
+        try:
+            with open(path, encoding="utf-8") as file:
+                config = yaml.safe_load(file)
+        except OSError as error:
+            raise ConfigError(f"Không đọc được file cấu hình: {path}") from error
+        except UnicodeDecodeError as error:
+            raise ConfigError(f"File cấu hình không phải utf-8: {path}") from error
+        except yaml.YAMLError as error:
+            raise ConfigError(f"File yaml sai cú pháp: {path}\n{error}") from error
 
         if not isinstance(config, dict):
             raise ConfigError("Cấu hình phải là một dictionary")
@@ -114,6 +121,7 @@ class Configurable(ABC):
     """Interface Configurable: class trừu tượng, được kế thừa bởi các class cần nạp cấu hình, 
     toàn bộ các class kế thừa cần khai báo rõ tên của các section cần load tại CONFIG_SECTIONS"""
 
+    MISSING_VALUES: tuple = (None, "", [], {})
     CONFIG_SECTIONS: tuple[str, ...] = ()
     _is_configured: bool
 

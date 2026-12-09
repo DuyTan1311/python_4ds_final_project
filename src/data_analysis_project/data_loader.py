@@ -13,9 +13,12 @@ class DataLoader(Configurable):
     CONFIG_SECTIONS: tuple[str, ...] = ("data_loader", "paths")
     _last_shape: tuple[int, int] | None # cache lại số dòng và số cột của bảng vừa được xử lý
 
-    # -- thuộc tính nạp từ config
+    # thuộc tính nạp từ config
     _encoding: str # bảng mã khi đọc file csv, lấy từ section data_loader, được nạp vào bằng apply_config
     _paths: dict[str, Path] # các đường dẫn thư mục, được nạp vào bằng apply_config
+
+    # thuộc tính default để fallback nếu config rỗng
+    _default_encoding: str = "utf-8"
 
     def __init__(self) -> None:
         """Khởi tạo _last_shape về None,
@@ -126,8 +129,12 @@ class DataLoader(Configurable):
         # quy định các key_columns sẽ được pandas đọc theo kiểu str để truyền vào tham số dtype của pd.read_csv
         dtype = {col: str for col in key_columns} if key_columns else None
 
+        encoding = self._encoding
+        if encoding in self.MISSING_VALUES:
+            encoding = self._default_encoding
+
         try:
-            df = pd.read_csv(file_path, encoding=self._encoding, dtype=dtype)
+            df = pd.read_csv(file_path, encoding=encoding, dtype=dtype)
         except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeDecodeError) as e:
             raise DataLoadError(f"Không đọc được file {file_path}: {e}") from e
 
