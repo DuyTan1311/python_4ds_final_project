@@ -50,7 +50,8 @@ class AOVAnalyzer(Configurable):
                 "col_price",
                 "col_net_aov",
                 "col_spend"
-                ], config["analysis"])
+                ],
+                config["analysis"])
         try:
             threshold_quantile = float(config["analysis"]["threshold_quantile"])
         except (ValueError, TypeError):
@@ -76,7 +77,22 @@ class AOVAnalyzer(Configurable):
         # các cột bắt buộc: _col_order_id, _col_category, _col_time, _col_price
         # thiếu cột nào thì raise PipelineError, gom các cột thiếu để báo một lần
         # nên lưu bản copy của df, không giữ tham chiếu tới bảng của DataPreprocessor
-        raise NotImplementedError
+        if not self.is_configured:
+            raise ConfigError("AOVAnalyzer chưa được nạp config.")
+    
+        self._df = df.copy()
+        required_columns = [self._columns["col_order_id"],
+                            self._columns["col_category"],
+                            self._columns["col_time"],
+                            self._columns["col_price"]]
+        missing_columns = [col for col in required_columns if col not in self._df.columns]
+        if missing_columns:
+            raise PipelineError(f"Các cột bị thiếu: {missing_columns}")
+
+        self._order_table = None
+        self._order_category_table = None
+        self._thresholds = {}
+        
 
     def calculate_net_aov(self) -> pd.Series:
         """Gom _df theo order_id, thêm cột net_aov (tổng price của đơn) vào bảng gom,
