@@ -99,7 +99,24 @@ class AOVAnalyzer(Configurable):
         lưu bảng đó vào _order_table và trả về chính cột net_aov dưới dạng Series (index là order_id)."""
         # bảng gom giữ thêm cột _col_time (lấy giá trị đầu tiên của mỗi đơn) để DataVisualizer vẽ theo thời gian
         # raise lỗi nếu chưa apply_config hoặc chưa input_cleaned_dataframe
-        raise NotImplementedError
+        if not self.is_configured:
+            raise ConfigError("AOVAnalyzer chưa được nạp config.")
+        if self._df is None:
+            raise PipelineError("Chưa nạp dataframe đã làm sạch.")
+        df_net_aov = (
+            self._df
+            .groupby(self._columns["col_order_id"], as_index=False).agg(
+                {
+                    self._columns["col_time"]: "first",
+                    self._columns["col_price"]: "sum"
+                }
+            ).rename(columns={self._columns["col_price"]: self._columns["col_net_aov"]})
+        )
+        self._order_table = df_net_aov
+        return (df_net_aov
+                .set_index(self._columns["col_order_id"])
+                [self._columns["col_net_aov"]])
+
 
     def calculate_category_spend(self) -> pd.Series:
         """Gom _df theo cặp (order_id, ngành hàng), thêm cột category_spend (tổng price của đơn đó trong ngành đó)
