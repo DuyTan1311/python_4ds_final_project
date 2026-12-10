@@ -14,11 +14,25 @@ data_loader:
 preprocess:
   save_interim: true # true/false: bật hoặc tắt lưu bảng trung gian vào interim/
 
+# Cấu hình cho AOVAnalyzer
+analysis:
+  threshold_quantile: 0.75 # phân vị của category_spend dùng làm ngưỡng kích cầu, nằm trong khoảng (0, 1)
+  # tên cột của dataframe đã làm sạch
+  col_order_id: order_id # mã đơn hàng
+  col_category: product_category_name # ngành hàng
+  col_time: order_purchase_timestamp # thời điểm đặt hàng
+  col_price: price # giá tiền của một dòng sản phẩm
+  # tên cột kết quả do AOVAnalyzer tạo ra
+  col_net_aov: net_aov # tổng giá trị của một đơn hàng
+  col_spend: category_spend # tổng chi của một đơn trong một ngành hàng
+
 # Cấu hình cho DataVisualizer
 visualizer:
   file_format: png # loại file xuất biểu đồ
   figure_size: [10, 6] # [rộng, cao], đơn vị inch
   dpi: 150
+  top_n_categories: 15 # số ngành chi tiêu cao nhất đưa vào boxplot và histogram theo ngành
+  hist_bins: 50 # số bin của histogram
   palette: # bảng màu (placeholder)
     - "#0072B2"
     - "#E69F00"
