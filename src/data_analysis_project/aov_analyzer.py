@@ -24,7 +24,13 @@ class AOVAnalyzer(Configurable):
     def __init__(self) -> None:
         """Khởi tạo _df, _order_table, _order_category_table về None, _thresholds về dict rỗng,
         _is_configured về False. Cấu hình được đưa vào sau, qua apply_config do DataPipeline gọi."""
-        raise NotImplementedError
+        self._df = None
+        self._order_table = None
+        self._order_category_table = None
+        self._thresholds = {}
+        self._is_configured = False
+        self._threshold_quantile = -1.0
+        self._columns = {}
 
     def apply_config(self, config: dict[str, dict[str, Any]]) -> None:
         """Nhận một dict chứa các section mà class cần và gán vào _threshold_quantile
