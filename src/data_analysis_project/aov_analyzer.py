@@ -122,7 +122,22 @@ class AOVAnalyzer(Configurable):
         """Gom _df theo cặp (order_id, ngành hàng), thêm cột category_spend (tổng price của đơn đó trong ngành đó)
         vào bảng gom, lưu bảng đó vào _order_category_table và trả về chính cột category_spend dưới dạng Series."""
         # raise lỗi nếu chưa apply_config hoặc chưa input_cleaned_dataframe
-        raise NotImplementedError
+        if not self.is_configured:
+            raise ConfigError("AOVAnalyzer chưa được nạp config.")
+        if self._df is None:
+            raise PipelineError("Chưa nạp dataframe đã làm sạch.")
+        df_category_spend = (
+            self._df
+            .groupby([self._columns["col_order_id"], self._columns["col_category"]], as_index=False).agg(
+                {
+                    self._columns["col_price"]: "sum"
+                }
+            ).rename(columns={self._columns["col_price"]: self._columns["col_spend"]})
+        )
+        self._order_category_table = df_category_spend
+        return (df_category_spend
+                .set_index([self._columns["col_order_id"], self._columns["col_category"]])
+                [self._columns["col_spend"]])
 
     def calculate_threshold(self, bang_don_nganh: pd.DataFrame) -> dict[str, float]:
         """Nhận bảng gom theo (đơn, ngành), tính phân vị _threshold_quantile của category_spend
