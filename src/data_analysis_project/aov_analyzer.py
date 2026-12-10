@@ -40,7 +40,26 @@ class AOVAnalyzer(Configurable):
         # threshold_quantile phải nằm trong khoảng (0, 1), nếu không thì raise ConfigError
         # _columns lấy từ các key col_* trong yaml và gộp vào thành một dict
         # đánh dấu _is_configured = True
-        raise NotImplementedError
+        self.check_key(list(self.CONFIG_SECTIONS), config)
+        self.check_key(
+            [
+                "threshold_quantile",
+                "col_order_id",
+                "col_category",
+                "col_time",
+                "col_price",
+                "col_net_aov",
+                "col_spend"
+                ], config["analysis"])
+        try:
+            threshold_quantile = float(config["analysis"]["threshold_quantile"])
+        except (ValueError, TypeError):
+            raise ConfigError("threshold_quantile phải là số")
+        if not 0 < threshold_quantile < 1:
+            raise ConfigError("threshold_quantile phải nằm trong khoảng (0, 1)")
+        self._threshold_quantile = threshold_quantile
+        self._columns = {k: v for k, v in config["analysis"].items() if k.startswith("col_")}
+        self._is_configured = True
 
     def tra_loi_cau_hoi(self, df: pd.DataFrame) -> dict[str, float]:
         """API public, DataPipeline chỉ cần gọi hàm này: nhận dataframe đã làm sạch, nạp dữ liệu,
