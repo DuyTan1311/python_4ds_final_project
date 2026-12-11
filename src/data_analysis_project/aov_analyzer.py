@@ -179,4 +179,4 @@ class AOVAnalyzer(Configurable):
 
     def __getitem__(self, nganh: str) -> float:
         """Trả về ngưỡng kích cầu của một ngành, raise KeyError nếu ngành không có trong _thresholds."""
-        raise NotImplementedError
+        return self._thresholds[nganh]
