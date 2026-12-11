@@ -157,43 +157,331 @@ class DataVisualizer(Configurable):
 
     def _plot_net_aov_distribution(self, df: pd.DataFrame, log: bool) -> Figure:
         """Phân bố Net AOV toàn sàn bằng histogram; log=True thì dùng thang log."""
-        raise NotImplementedError
+        if not self._is_configured:
+            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
+
+        values = df[self._columns["col_net_aov"]].dropna()
+        if log:
+            values = values[values > 0]
+        if values.empty:
+            raise PipelineError("Không có Net AOV hợp lệ để vẽ histogram.")
+
+        fig, ax = plt.subplots(figsize=self._figure_size, dpi=self._dpi)
+        sns.histplot(
+            x=values,
+            bins=self._hist_bins,
+            log_scale=log,
+            color=self._palette[0] if self._palette else None,
+            ax=ax,
+        )
+        ax.set_title("Phân bố Net AOV toàn sàn" + (" — thang log" if log else ""))
+        ax.set_xlabel("Net AOV (BRL)" + (" — thang log" if log else ""))
+        ax.set_ylabel("Số đơn hàng")
+        fig.tight_layout()
+        return fig
 
     def _plot_net_aov_ecdf(self, df: pd.DataFrame) -> Figure:
         """ECDF của Net AOV toàn sàn."""
-        raise NotImplementedError
+        if not self._is_configured:
+            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
+
+        values = df[self._columns["col_net_aov"]].dropna()
+        if values.empty:
+            raise PipelineError("Không có Net AOV hợp lệ để vẽ ECDF.")
+
+        fig, ax = plt.subplots(figsize=self._figure_size, dpi=self._dpi)
+        sns.ecdfplot(
+            x=values,
+            color=self._palette[0] if self._palette else None,
+            ax=ax,
+        )
+        ax.set_title("ECDF của Net AOV toàn sàn")
+        ax.set_xlabel("Net AOV (BRL)")
+        ax.set_ylabel("Tỷ lệ đơn có Net AOV ≤ x")
+        ax.set_ylim(0, 1.02)
+        ax.grid(alpha=0.3)
+        fig.tight_layout()
+        return fig
 
     def _plot_monthly_violin(self, df: pd.DataFrame) -> Figure:
         """Violin Net AOV của từng tháng trên cùng một hình."""
-        raise NotImplementedError
+        data = self._add_time_columns(df)
+        value_column = self._columns["col_net_aov"]
+        data = data.dropna(subset=["month", value_column])
+        if data.empty:
+            raise PipelineError("Không có dữ liệu hợp lệ để vẽ violin theo tháng.")
+
+        months = sorted(data["month"].unique())
+        month_labels = [str(month) for month in months]
+        data["month"] = data["month"].astype(str)
+
+        fig, ax = plt.subplots(figsize=self._figure_size, dpi=self._dpi)
+        sns.violinplot(
+            data=data,
+            x="month",
+            y=value_column,
+            order=month_labels,
+            inner="quart",
+            cut=0,
+            color=self._palette[0] if self._palette else None,
+            ax=ax,
+        )
+        ax.set_title("Phân bố Net AOV theo tháng")
+        ax.set_xlabel("Tháng mua hàng")
+        ax.set_ylabel("Net AOV (BRL)")
+        ax.tick_params(axis="x", labelrotation=60)
+        fig.tight_layout()
+        return fig
 
     def _plot_weekday_hour_heatmap(self, df: pd.DataFrame, aggfunc: str) -> Figure:
         """Heatmap theo thứ trong tuần x giờ; aggfunc là "count" (số đơn) hoặc "median" (trung vị Net AOV)."""
-        raise NotImplementedError
+        if aggfunc not in ("count", "median"):
+            raise PipelineError("aggfunc của heatmap phải là 'count' hoặc 'median'.")
+
+        data = self._add_time_columns(df)
+        value_column = self._columns["col_net_aov"]
+        data = data.dropna(subset=["day_of_week", "hour", value_column])
+        if data.empty:
+            raise PipelineError("Không có dữ liệu hợp lệ để vẽ heatmap thứ và giờ.")
+
+        grid = data.pivot_table(
+            index="day_of_week",
+            columns="hour",
+            values=value_column,
+            aggfunc=aggfunc,
+        ).reindex(index=range(7), columns=range(24))
+
+        if aggfunc == "count":
+            grid = grid.fillna(0)
+            title = "Số đơn hàng theo thứ và giờ"
+            color_label = "Số đơn hàng"
+            cmap = "Blues"
+        else:
+            title = "Trung vị Net AOV theo thứ và giờ"
+            color_label = "Trung vị Net AOV (BRL)"
+            cmap = "YlOrRd"
+
+        fig, ax = plt.subplots(figsize=self._figure_size, dpi=self._dpi)
+        sns.heatmap(
+            grid,
+            cmap=cmap,
+            xticklabels=list(range(24)),
+            yticklabels=["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "CN"],
+            cbar_kws={"label": color_label},
+            ax=ax,
+        )
+        ax.set_title(title)
+        ax.set_xlabel("Giờ trong ngày")
+        ax.set_ylabel("Thứ trong tuần")
+        ax.tick_params(axis="y", labelrotation=0)
+        fig.tight_layout()
+        return fig
 
     def _plot_monthly_hist(self, df: pd.DataFrame) -> Figure:
         """Histogram phân bố Net AOV theo từng tháng (mỗi tháng một ô con)."""
-        raise NotImplementedError
+        data = self._add_time_columns(df)
+        value_column = self._columns["col_net_aov"]
+        data = data.dropna(subset=["month", value_column])
+        if data.empty:
+            raise PipelineError("Không có dữ liệu hợp lệ để vẽ histogram theo tháng.")
+
+        months = sorted(data["month"].unique())
+        ncols = min(3, len(months))
+        nrows = (len(months) + ncols - 1) // ncols
+        height = max(self._figure_size[1], nrows * self._figure_size[1] / 2)
+        fig, axes = plt.subplots(
+            nrows,
+            ncols,
+            figsize=(self._figure_size[0], height),
+            dpi=self._dpi,
+            sharex=True,
+            squeeze=False,
+        )
+        axes_list = list(axes.flat)
+        minimum = data[value_column].min()
+        maximum = data[value_column].max()
+        binrange = (minimum, maximum) if minimum < maximum else None
+
+        for ax, month in zip(axes_list, months):
+            values = data.loc[data["month"] == month, value_column]
+            sns.histplot(
+                x=values,
+                bins=self._hist_bins,
+                binrange=binrange,
+                color=self._palette[0] if self._palette else None,
+                ax=ax,
+            )
+            ax.set_title(str(month))
+            ax.set_xlabel("Net AOV (BRL)")
+            ax.set_ylabel("Số đơn hàng")
+
+        for ax in axes_list[len(months):]:
+            ax.set_visible(False)
+
+        fig.suptitle("Phân bố Net AOV theo từng tháng")
+        fig.tight_layout(rect=(0, 0, 1, 0.96))
+        return fig
 
     def _plot_monthly_revenue(self, df: pd.DataFrame) -> Figure:
         """Biểu đồ cột tổng doanh thu (tổng Net AOV) của từng tháng."""
-        raise NotImplementedError
+        data = self._add_time_columns(df)
+        value_column = self._columns["col_net_aov"]
+        data = data.dropna(subset=["month", value_column])
+        if data.empty:
+            raise PipelineError("Không có dữ liệu hợp lệ để vẽ doanh thu theo tháng.")
+
+        monthly_revenue = data.groupby("month")[value_column].sum().sort_index()
+
+        fig, ax = plt.subplots(figsize=self._figure_size, dpi=self._dpi)
+        sns.barplot(
+            x=monthly_revenue.index.astype(str),
+            y=monthly_revenue.to_numpy(),
+            errorbar=None,
+            color=self._palette[0] if self._palette else None,
+            ax=ax,
+        )
+        ax.set_title("Tổng doanh thu theo tháng")
+        ax.set_xlabel("Tháng mua hàng")
+        ax.set_ylabel("Doanh thu (BRL)")
+        ax.tick_params(axis="x", labelrotation=60)
+        fig.tight_layout()
+        return fig
 
     # biểu đồ của bảng theo (đơn, ngành) (TABLE_CATEGORY)
 
     def _plot_top_category_boxplot(self, df: pd.DataFrame) -> Figure:
         """Boxplot category spend của _top_n_categories ngành có tổng chi tiêu cao nhất."""
-        raise NotImplementedError
+        if not self._is_configured:
+            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
+
+        category_column = self._columns["col_category"]
+        spend_column = self._columns["col_spend"]
+        data = df.dropna(subset=[category_column, spend_column])
+        top_categories = (
+            data.groupby(category_column)[spend_column]
+            .sum()
+            .sort_values(ascending=False, kind="stable")
+            .head(self._top_n_categories)
+            .index.tolist()
+        )
+        if not top_categories:
+            raise PipelineError("Không có ngành hàng hợp lệ để vẽ boxplot.")
+
+        data = data[data[category_column].isin(top_categories)]
+        height = max(self._figure_size[1], len(top_categories) * 0.4)
+        fig, ax = plt.subplots(
+            figsize=(self._figure_size[0], height), dpi=self._dpi
+        )
+        sns.boxplot(
+            data=data,
+            x=spend_column,
+            y=category_column,
+            order=top_categories,
+            color=self._palette[0] if self._palette else None,
+            ax=ax,
+        )
+        ax.set_title(f"Chi tiêu trong một đơn của {len(top_categories)} ngành có tổng chi tiêu cao nhất")
+        ax.set_xlabel("Category spend (BRL)")
+        ax.set_ylabel("Ngành hàng")
+        fig.tight_layout()
+        return fig
 
     def _plot_category_ecdf(self, df: pd.DataFrame) -> Figure:
         """ECDF category spend của 3 ngành đại diện cho nhóm nhiều đơn, số đơn trung bình và ít đơn."""
         # chọn 3 ngành bằng _pick_three_categories
-        raise NotImplementedError
+        if not self._is_configured:
+            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
+
+        category_column = self._columns["col_category"]
+        spend_column = self._columns["col_spend"]
+        data = df.dropna(subset=[category_column, spend_column])
+        categories = self._pick_three_categories(data)
+        if not categories:
+            raise PipelineError("Không có ngành hàng hợp lệ để vẽ ECDF.")
+
+        fig, ax = plt.subplots(figsize=self._figure_size, dpi=self._dpi)
+        for index, category in enumerate(categories):
+            values = data.loc[data[category_column] == category, spend_column]
+            color = self._palette[index % len(self._palette)] if self._palette else None
+            sns.ecdfplot(x=values, label=category, color=color, ax=ax)
+
+        ax.set_title("ECDF chi tiêu của các ngành nhiều đơn, trung bình và ít đơn")
+        ax.set_xlabel("Category spend (BRL)")
+        ax.set_ylabel("Tỷ lệ đơn có chi tiêu ngành ≤ x")
+        ax.set_ylim(0, 1.02)
+        ax.grid(alpha=0.3)
+        ax.legend(title="Ngành hàng")
+        fig.tight_layout()
+        return fig
 
     def _plot_category_hist(self, df: pd.DataFrame) -> Figure:
         """Histogram phân bố category spend theo ngành (mỗi ngành một ô con, lấy _top_n_categories ngành chi tiêu cao nhất)."""
-        raise NotImplementedError
+        if not self._is_configured:
+            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
+
+        category_column = self._columns["col_category"]
+        spend_column = self._columns["col_spend"]
+        data = df.dropna(subset=[category_column, spend_column])
+        top_categories = (
+            data.groupby(category_column)[spend_column]
+            .sum()
+            .sort_values(ascending=False, kind="stable")
+            .head(self._top_n_categories)
+            .index.tolist()
+        )
+        if not top_categories:
+            raise PipelineError("Không có ngành hàng hợp lệ để vẽ histogram.")
+
+        data = data[data[category_column].isin(top_categories)]
+        ncols = min(3, len(top_categories))
+        nrows = (len(top_categories) + ncols - 1) // ncols
+        height = max(self._figure_size[1], nrows * self._figure_size[1] / 2)
+        fig, axes = plt.subplots(
+            nrows,
+            ncols,
+            figsize=(self._figure_size[0], height),
+            dpi=self._dpi,
+            sharex=True,
+            squeeze=False,
+        )
+        axes_list = list(axes.flat)
+        minimum = data[spend_column].min()
+        maximum = data[spend_column].max()
+        binrange = (minimum, maximum) if minimum < maximum else None
+
+        for ax, category in zip(axes_list, top_categories):
+            values = data.loc[data[category_column] == category, spend_column]
+            sns.histplot(
+                x=values,
+                bins=self._hist_bins,
+                binrange=binrange,
+                color=self._palette[0] if self._palette else None,
+                ax=ax,
+            )
+            ax.set_title(category)
+            ax.set_xlabel("Category spend (BRL)")
+            ax.set_ylabel("Số đơn hàng")
+
+        for ax in axes_list[len(top_categories):]:
+            ax.set_visible(False)
+
+        fig.suptitle("Phân bố chi tiêu của các ngành có tổng chi tiêu cao nhất")
+        fig.tight_layout(rect=(0, 0, 1, 0.96))
+        return fig
 
     def _pick_three_categories(self, df: pd.DataFrame) -> list[str]:
         """Xếp hạng các ngành theo số đơn rồi chọn 3 ngành: nhiều đơn nhất, ở giữa bảng xếp hạng và ít đơn nhất."""
-        raise NotImplementedError
+        if not self._is_configured:
+            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
+
+        # Bảng đầu vào có một dòng cho mỗi cặp (đơn, ngành).
+        order_counts = (
+            df.groupby(self._columns["col_category"])
+            .size()
+            .sort_values(ascending=False, kind="stable")
+        )
+        categories = order_counts.index.tolist()
+        if len(categories) <= 3:
+            return categories
+
+        return [categories[0], categories[len(categories) // 2], categories[-1]]
