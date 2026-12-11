@@ -175,7 +175,7 @@ class AOVAnalyzer(Configurable):
 
     def __len__(self) -> int:
         """Trả về số ngành hàng đã có ngưỡng kích cầu."""
-        raise NotImplementedError
+        return len(self._thresholds)
 
     def __getitem__(self, nganh: str) -> float:
         """Trả về ngưỡng kích cầu của một ngành, raise KeyError nếu ngành không có trong _thresholds."""
