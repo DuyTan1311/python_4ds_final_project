@@ -171,7 +171,7 @@ class AOVAnalyzer(Configurable):
     @property
     def thresholds(self) -> dict[str, float]:
         """thuộc tính read only, trả về bản copy của dict ngưỡng theo ngành"""
-        raise NotImplementedError
+        return dict(self._thresholds)
 
     def __len__(self) -> int:
         """Trả về số ngành hàng đã có ngưỡng kích cầu."""
