@@ -84,15 +84,16 @@ class AOVAnalyzer(Configurable):
         if not self.is_configured:
             raise ConfigError("AOVAnalyzer chưa được nạp config.")
     
-        self._df = df.copy()
+        df_clean = df.copy()
         required_columns = [self._columns["col_order_id"],
                             self._columns["col_category"],
                             self._columns["col_time"],
                             self._columns["col_price"]]
-        missing_columns = [col for col in required_columns if col not in self._df.columns]
+        missing_columns = [col for col in required_columns if col not in df_clean.columns]
         if missing_columns:
             raise PipelineError(f"Các cột bị thiếu: {missing_columns}")
 
+        self._df = df_clean
         self._order_table = None
         self._order_category_table = None
         self._thresholds = {}
