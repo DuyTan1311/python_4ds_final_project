@@ -69,3 +69,7 @@ class DataPipeline:
         # 5. ve_bieu_do(AOVAnalyzer.order_table, figure_dir)
         # 6. ve_bieu_do(AOVAnalyzer.order_category_table, figure_dir)
         raise NotImplementedError
+
+    def __repr__(self) -> str:
+        """Trả về chuỗi mô tả pipeline: đã nạp cấu hình hay chưa và các class con đã được apply cấu hình chưa."""
+        raise NotImplementedError
