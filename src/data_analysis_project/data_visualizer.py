@@ -51,18 +51,61 @@ class DataVisualizer(Configurable):
         #   heatmap_so_don_thu_gio, heatmap_trung_vi_thu_gio, net_aov_hist_thang, doanh_thu_thang
         # TABLE_CATEGORY:
         #   top_nganh_boxplot, category_spend_ecdf_3_nganh, category_spend_hist_nganh
-        raise NotImplementedError
+        self._file_format = ""
+        self._figure_size = (0.0, 0.0)
+        self._dpi = 0
+        self._palette = []
+        self._top_n_categories = 0
+        self._hist_bins = 0
+        self._columns = {}
+        self._paths = {}
+        self._is_configured = False
+
+        self._charts_by_table = {
+            self.TABLE_ORDER: [
+                ("net_aov_phan_bo", lambda df: self._plot_net_aov_distribution(df, log=False)),
+                ("net_aov_phan_bo_log", lambda df: self._plot_net_aov_distribution(df, log=True)),
+                ("net_aov_ecdf", self._plot_net_aov_ecdf),
+                ("net_aov_violin_thang", self._plot_monthly_violin),
+                ("heatmap_so_don_thu_gio", lambda df: self._plot_weekday_hour_heatmap(df, aggfunc="count")),
+                ("heatmap_trung_vi_thu_gio", lambda df: self._plot_weekday_hour_heatmap(df, aggfunc="median")),
+                ("net_aov_hist_thang", self._plot_monthly_hist),
+                ("doanh_thu_thang", self._plot_monthly_revenue),
+            ],
+            self.TABLE_CATEGORY: [
+                ("top_nganh_boxplot", self._plot_top_category_boxplot),
+                ("category_spend_ecdf_3_nganh", self._plot_category_ecdf),
+                ("category_spend_hist_nganh", self._plot_category_hist),
+            ],
+        }
 
     def apply_config(self, config: dict[str, dict[str, Any]]) -> None:
         """Nhận một dict chứa các section mà class cần và gán vào các thuộc tính cấu hình."""
-        # check_key(CONFIG_SECTIONS, config)
-        # check_key(["file_format", "figure_size", "dpi", "palette", "top_n_categories", "hist_bins"], config["visualizer"])
-        # check_key(["col_category", "col_time", "col_net_aov", "col_spend"], config["analysis"])
-        # check_key(["figure_dir"], config["paths"])
+        # check trước khi apply
+        self.check_key(CONFIG_SECTIONS, config)
+        self.check_key(["file_format", "figure_size", "dpi", "palette", "top_n_categories", "hist_bins"], config["visualizer"])
+        self.check_key(["col_category", "col_time", "col_net_aov", "col_spend"], config["analysis"])
+        self.check_key(["figure_dir"], config["paths"])
+
+        visualizer = config["visualizer"]
+        analysis = config["analysis"]
+        paths = config["paths"]
+        
         # _columns lấy từ các key col_* trong yaml và gộp vào thành một dict
         # các đường dẫn trong section paths thì gộp vào dict _paths
         # đánh dấu _is_configured = True
-        raise NotImplementedError
+
+        self._file_format = visualizer["file_format"]
+        self._figure_size = tuple(visualizer["figure_size"])
+        self._dpi = visualizer["dpi"]
+        self._palette = list(visualizer["palette"])
+        self._top_n_categories = visualizer["top_n_categories"]
+        self._hist_bins = visualizer["hist_bins"]
+        self._columns = {
+            key: value for key, value in analysis.items() if key.startswith("col_")
+        }
+        self._paths = {key: Path(value) for key, value in paths.items()}
+        self._is_configured = True
 
     def ve_bieu_do(self, df: pd.DataFrame, thu_muc_ra: str | Path = None) -> list[Path]:
         """API public bắt buộc của đồ án: nhận một trong hai bảng của AOVAnalyzer, nhận biết đó là bảng nào,
