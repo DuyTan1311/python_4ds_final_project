@@ -107,13 +107,23 @@ class DataVisualizer(Configurable):
         self._paths = {key: Path(value) for key, value in paths.items()}
         self._is_configured = True
 
-    def ve_bieu_do(self, df: pd.DataFrame, thu_muc_ra: str | Path = None) -> list[Path]:
+    def ve_bieu_do(self, df: pd.DataFrame, thu_muc_ra: str | Path | None = None) -> list[Path]:
         """API public bắt buộc của đồ án: nhận một trong hai bảng của AOVAnalyzer, nhận biết đó là bảng nào,
-        vẽ toàn bộ biểu đồ của bảng đó, lưu png vào thu_muc_ra và trả về danh sách đường dẫn các file đã lưu."""
-        # raise ConfigError nếu chưa apply_config
-        # loai = self._detect_table_type(df), rồi lặp qua self._charts_by_table[loai]:
-        # fig = ham_ve(df); lưu bằng _save_figure
-        raise NotImplementedError
+        vẽ toàn bộ biểu đồ của bảng đó, lưu theo định dạng cấu hình và trả về danh sách đường dẫn các file đã lưu.
+        Nếu không truyền thu_muc_ra thì dùng figure_dir trong cấu hình."""
+        if not self._is_configured:
+            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
+
+        loai = self._detect_table_type(df)
+        output_dir = self._paths["figure_dir"] if thu_muc_ra is None else Path(thu_muc_ra)
+        saved_paths = []
+
+        for file_name, plot_function in self._charts_by_table[loai]:
+            fig = plot_function(df)
+            file_path = self._save_figure(fig, file_name, output_dir)
+            saved_paths.append(file_path)
+
+        return saved_paths
 
     def _detect_table_type(self, df: pd.DataFrame) -> str:
         """Nhận biết df là bảng gì dựa vào cột: có _columns["col_net_aov"] thì trả TABLE_ORDER,
@@ -151,7 +161,22 @@ class DataVisualizer(Configurable):
     def _save_figure(self, fig: Figure, file_name: str, thu_muc_ra: Path) -> Path:
         """Lưu Figure thành file (tên file + _file_format) vào thu_muc_ra với _dpi đã cấu hình,
         tự tạo thư mục nếu chưa có, đóng figure bằng plt.close rồi trả về đường dẫn file đã lưu."""
-        raise NotImplementedError
+        if not self._is_configured:
+            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
+
+        try:
+            thu_muc_ra.mkdir(parents=True, exist_ok=True)
+            file_path = thu_muc_ra / f"{file_name}.{self._file_format}"
+            fig.savefig(
+                file_path,
+                format=self._file_format,
+                dpi=self._dpi,
+                bbox_inches="tight",
+            )
+        finally:
+            plt.close(fig)
+
+        return file_path
 
     # biểu đồ của bảng theo đơn (TABLE_ORDER)
 
