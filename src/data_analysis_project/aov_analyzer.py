@@ -69,7 +69,11 @@ class AOVAnalyzer(Configurable):
         # lần lượt gọi: input_cleaned_dataframe(df) -> calculate_net_aov() -> calculate_category_spend()
         # -> calculate_threshold(self._order_category_table)
         # raise ConfigError nếu chưa apply_config
-        raise NotImplementedError
+        # [Bổ sung]: ko cần check apply_config vì hàm input_cleaned_dataframe đã check rồi
+        self.input_cleaned_dataframe(df)
+        self.calculate_net_aov()
+        self.calculate_category_spend()
+        return self.calculate_threshold(self._order_category_table)
 
     def input_cleaned_dataframe(self, df: pd.DataFrame) -> None:
         """Nhận vào dataframe đã làm sạch, kiểm tra đủ các cột cần dùng, gán vào _df
