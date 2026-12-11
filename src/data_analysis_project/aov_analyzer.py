@@ -161,7 +161,7 @@ class AOVAnalyzer(Configurable):
     @property
     def order_table(self) -> pd.DataFrame | None:
         """thuộc tính read only, trả về bản copy của bảng gom theo order_id (None nếu chưa tính)"""
-        raise NotImplementedError
+        return self._order_table.copy() if self._order_table is not None else None
 
     @property
     def order_category_table(self) -> pd.DataFrame | None:
