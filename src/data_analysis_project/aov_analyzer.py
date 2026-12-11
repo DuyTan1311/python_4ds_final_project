@@ -143,7 +143,20 @@ class AOVAnalyzer(Configurable):
         """Nhận bảng gom theo (đơn, ngành), tính phân vị _threshold_quantile của category_spend
         theo từng ngành, lưu vào _thresholds và trả về dict {ngành: ngưỡng}."""
         # raise lỗi nếu chưa apply_config, hoặc bảng thiếu cột _col_category / _col_spend
-        raise NotImplementedError
+        # [Bổ sung] nếu thiếu col_order_id thì raise lỗi, vì bảng gom theo (đơn, ngành)
+        if not self.is_configured:
+            raise ConfigError("AOVAnalyzer chưa được nạp config.")
+        required_columns = [self._columns["col_category"], self._columns["col_spend"], self._columns["col_order_id"]]
+        missing_columns = [col for col in required_columns if col not in bang_don_nganh.columns]
+        if missing_columns:
+            raise PipelineError(f"Bảng gom theo (đơn, ngành) thiếu cột: {missing_columns}")
+        thresholds = (
+            bang_don_nganh
+            .groupby(self._columns["col_category"])[self._columns["col_spend"]]
+            .quantile(self._threshold_quantile)
+        )
+        self._thresholds = thresholds.to_dict()
+        return dict(self._thresholds)
 
     @property
     def order_table(self) -> pd.DataFrame | None:
