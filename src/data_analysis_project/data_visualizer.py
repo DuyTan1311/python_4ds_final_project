@@ -90,7 +90,7 @@ class DataVisualizer(Configurable):
         visualizer = config["visualizer"]
         analysis = config["analysis"]
         paths = config["paths"]
-        
+
         # _columns lấy từ các key col_* trong yaml và gộp vào thành một dict
         # các đường dẫn trong section paths thì gộp vào dict _paths
         # đánh dấu _is_configured = True
@@ -117,14 +117,36 @@ class DataVisualizer(Configurable):
 
     def _detect_table_type(self, df: pd.DataFrame) -> str:
         """Nhận biết df là bảng gì dựa vào cột: có _columns["col_net_aov"] thì trả TABLE_ORDER,
-        có _columns["category_spend"] thì trả TABLE_CATEGORY, không khớp loại nào thì raise PipelineError kèm danh sách cột đang có."""
-        raise NotImplementedError
+        có _columns["col_spend"] thì trả TABLE_CATEGORY, không khớp loại nào thì raise PipelineError kèm danh sách cột đang có."""
+        if not self._is_configured:
+            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
+
+        if self._columns["col_net_aov"] in df.columns:
+            return self.TABLE_ORDER
+        if self._columns["col_spend"] in df.columns:
+            return self.TABLE_CATEGORY
+
+        raise PipelineError(
+            f"Không nhận diện được loại bảng. Các cột đang có: {df.columns.tolist()}"
+        )
 
     def _add_time_columns(self, df: pd.DataFrame) -> pd.DataFrame:
         """Trả về bản copy của df có thêm các cột tháng, thứ trong tuần và giờ,
         tách từ cột thời điểm đặt hàng (_columns["col_time"]) gồm cả ngày tháng năm và giờ trong một ô, dùng cho biểu đồ theo mùa vụ."""
         # ví dụ cột gốc có giá trị 2018-03-14 15:42:07 thì phải tách thành các cột tháng, ngày, giờ, thứ riêng
-        raise NotImplementedError
+        if not self._is_configured:
+            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
+
+        time_column = self._columns["col_time"]
+        if time_column not in df.columns:
+            raise PipelineError(f"Bảng thiếu cột thời điểm đặt hàng: {time_column}")
+
+        result = df.copy()
+        purchase_time = pd.to_datetime(result[time_column], errors="coerce")
+        result["month"] = purchase_time.dt.to_period("M")
+        result["day_of_week"] = purchase_time.dt.dayofweek
+        result["hour"] = purchase_time.dt.hour
+        return result
 
     def _save_figure(self, fig: Figure, file_name: str, thu_muc_ra: Path) -> Path:
         """Lưu Figure thành file (tên file + _file_format) vào thu_muc_ra với _dpi đã cấu hình,
