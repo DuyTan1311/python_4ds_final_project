@@ -106,3 +106,210 @@ def configured_loader(loader_config):
     loader = DataLoader()
     loader.apply_config(loader_config)
     return loader
+
+# ---------- Dữ liệu giả cho DataPreprocessor ----------
+
+DATE_COLUMNS = [
+    "order_purchase_timestamp",
+    "order_approved_at",
+    "order_delivered_carrier_date",
+    "order_delivered_customer_date",
+    "order_estimated_delivery_date",
+    "shipping_limit_date",
+]
+
+
+@pytest.fixture
+def make_raw_df() -> Callable[[list[dict[str, Any]]], pd.DataFrame]:
+    """Trả về hàm tạo bảng giả giống kết quả của DataLoader (cột ngày còn là chuỗi).
+
+    Mỗi phần tử của rows là một dict ghi đè lên dòng hợp lệ mặc định,
+    chỉ cần ghi những cột muốn khác. Không ghi order_id thì tự đánh số.
+    Muốn ô NaN thì ghi None.
+    """
+    base_row: dict[str, Any] = {
+        "order_status": "delivered",
+        "order_purchase_timestamp": "2017-11-10 10:00:00",
+        "order_approved_at": "2017-11-10 11:00:00",
+        "order_delivered_carrier_date": "2017-11-11 09:00:00",
+        "order_delivered_customer_date": "2017-11-15 09:00:00",
+        "order_estimated_delivery_date": "2017-11-25 00:00:00",
+        "shipping_limit_date": "2017-11-12 00:00:00",
+        "product_id": "p001",
+        "seller_id": "s001",
+        "price": 50.0,
+        "freight_value": 10.0,
+        "product_category_name": "cama_mesa_banho",
+        "product_weight_g": 500,
+    }
+
+    def _make(rows: list[dict[str, Any]]) -> pd.DataFrame:
+        full_rows = []
+        for index, overrides in enumerate(rows):
+            row = {**base_row, "order_id": f"o{index:05d}", **overrides}
+            full_rows.append(row)
+        return pd.DataFrame(full_rows)
+
+    return _make
+
+
+@pytest.fixture
+def make_bulk_rows() -> Callable[..., list[dict[str, Any]]]:
+    """Trả về hàm sinh n dòng hợp lệ trong cùng một tháng và một ngành.
+
+    Dùng để vượt ngưỡng số đơn (200 đơn/tháng, 30 đơn/ngành).
+    Giá thay đổi từ 40 đến 60, order_id không bao giờ trùng giữa các lần gọi.
+    """
+
+    def _make(
+        n: int,
+        *,
+        month: str = "2017-11",
+        category: str | None = "cama_mesa_banho",
+        **overrides: Any,
+    ) -> list[dict[str, Any]]:
+        rows = []
+        for i in range(n):
+            rows.append(
+                {
+                    "order_id": f"{month}-{category}-{i:04d}",
+                    "order_purchase_timestamp": f"{month}-10 10:00:00",
+                    "order_approved_at": f"{month}-10 11:00:00",
+                    "order_delivered_carrier_date": f"{month}-11 09:00:00",
+                    "order_delivered_customer_date": f"{month}-15 09:00:00",
+                    "order_estimated_delivery_date": f"{month}-25 00:00:00",
+                    "shipping_limit_date": f"{month}-12 00:00:00",
+                    "product_category_name": category,
+                    "price": 40.0 + (i % 21),
+                    **overrides,
+                }
+            )
+        return rows
+
+    return _make
+
+
+@pytest.fixture
+def to_datetime_df() -> Callable[[pd.DataFrame], pd.DataFrame]:
+    """Trả về hàm đổi 6 cột ngày sang datetime, cho test các bước chạy sau _convert_datetime."""
+
+    def _convert(df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()
+        for col in DATE_COLUMNS:
+            df[col] = pd.to_datetime(df[col], errors="coerce")
+        return df
+
+    return _convert
+
+
+@pytest.fixture
+def translation_dir(tmp_path: Path) -> Path:
+    """Thư mục external/ giả chứa bảng dịch danh mục (bồ đào nha -> anh)."""
+    folder = tmp_path / "external"
+    folder.mkdir()
+    content = (
+        "product_category_name,product_category_name_english\n"
+        "cama_mesa_banho,bed_bath_table\n"
+        "esporte_lazer,sports_leisure\n"
+        "pc_gamer,pc_gamer\n"
+    )
+    (folder / "product_category_name_translation.csv").write_text(
+        content, encoding="utf-8"
+    )
+    return folder
+
+
+@pytest.fixture
+def preprocess_config(tmp_path: Path, translation_dir: Path) -> dict[str, dict[str, Any]]:
+    """Cấu hình đầy đủ cho DataPreprocessor, giống kết quả của get_sections."""
+    return {
+        "preprocess": {"save_interim": True},
+        "paths": {
+            "external_dir": translation_dir,
+            "interim_dir": tmp_path / "interim",
+            "processed_dir": tmp_path / "processed",
+        },
+    }
+
+
+@pytest.fixture
+def configured_preprocessor(preprocess_config):
+    """DataPreprocessor đã apply_config sẵn."""
+    from data_analysis_project.data_preprocessor import DataPreprocessor
+
+    preprocessor = DataPreprocessor()
+    preprocessor.apply_config(preprocess_config)
+    return preprocessor
+
+
+@pytest.fixture
+def full_raw_df(make_raw_df, make_bulk_rows) -> pd.DataFrame:
+    """Bảng giả đủ lớn để chạy cả lam_sach, chứa đủ mọi loại dòng lỗi.
+
+    Kết quả mong đợi của lam_sach nằm ở fixture full_expected bên dưới.
+    """
+    rows: list[dict[str, Any]] = []
+
+    # Hai tháng ổn định, mỗi tháng 210 đơn
+    rows += make_bulk_rows(210, month="2017-11", category="cama_mesa_banho")
+    rows += make_bulk_rows(210, month="2017-12", category="esporte_lazer")
+
+    # Tháng có quá ít đơn (20 < 200): bị bỏ cả tháng
+    rows += make_bulk_rows(20, month="2017-10", category="cama_mesa_banho")
+
+    # Ngành ít đơn (10 < 30): gộp vào other_categories
+    rows += make_bulk_rows(10, month="2017-11", category="pc_gamer")
+
+    # Ngành bị khuyết (NaN): thành unknown rồi gộp vào other_categories
+    rows += make_bulk_rows(5, month="2017-12", category=None)
+
+    # Đơn không phải delivered, chưa có ngày khách nhận: bị bỏ
+    rows += make_bulk_rows(
+        3,
+        month="2017-11",
+        category="cama_mesa_banho",
+        order_status="canceled",
+        order_delivered_customer_date=None,
+    )
+
+    # Đơn delivered nhưng khuyết ngày khách nhận: được giữ lại
+    rows += make_bulk_rows(
+        1,
+        month="2017-12",
+        category="esporte_lazer",
+        order_delivered_customer_date=None,
+    )
+
+    # Giao cho vận chuyển trước khi duyệt đơn: bị bỏ
+    rows += make_bulk_rows(
+        2,
+        month="2017-11",
+        category="cama_mesa_banho",
+        order_delivered_carrier_date="2017-11-09 09:00:00",
+    )
+
+    # Khách nhận trước khi giao cho vận chuyển: bị bỏ
+    rows += make_bulk_rows(
+        2,
+        month="2017-11",
+        category="cama_mesa_banho",
+        order_delivered_customer_date="2017-11-10 12:00:00",
+    )
+
+    # Giá outlier: bị bỏ
+    rows += make_bulk_rows(
+        1, month="2017-11", category="cama_mesa_banho", price=5000.0
+    )
+
+    return make_raw_df(rows)
+
+
+@pytest.fixture
+def full_expected() -> dict[str, Any]:
+    """Kết quả mong đợi khi chạy lam_sach trên full_raw_df."""
+    return {
+        "rows": 436,
+        "categories": {"bed_bath_table", "sports_leisure", "other_categories"},
+        "months": {"2017-11", "2017-12"},
+        "dropped_columns": {"seller_id", "freight_value", "product_weight_g"},
+    }

@@ -22,7 +22,8 @@ class DataPreprocessor(Configurable):
     # -- thuộc tính nạp từ config
 
     # check export_interim chạy được hay không bằng đặc tính này
-    _save_interim: bool # flag bật/tắt ghi file csv trung gian, được nạp vào bằng apply_config
+    _save_interim: bool | None # flag bật/tắt ghi file csv trung gian, được nạp vào bằng apply_config
+    _default_save_interim: bool = False
     
     _paths: dict[str, Path] # các đường dẫn thư mục, được nạp vào bằng apply_config
 
@@ -31,6 +32,9 @@ class DataPreprocessor(Configurable):
         Cấu hình được đưa vào sau, qua apply_config do DataPipeline gọi."""
         self._config,self._raw,self._current=None,None,None
         self._step_log=[]
+        self._is_configured = False
+        self._save_interim = None
+        self._paths = {}
 
     def apply_config(self, config: dict[str, dict[str, Any]]) -> None: # nhằm apply cau_hinh.yaml
         """Nhận một dict chứa các section mà class cần và gán nó vào các thuộc tính cần thiết"""
@@ -223,7 +227,10 @@ class DataPreprocessor(Configurable):
         tên file được truyền vào từ tham số đầu vào"""
         if not self._is_configured: 
             raise ConfigError('DataPreprocessor chua nap cau hinh') # check nếu chưa nạp cấu hình thì cần nạp qua apply_config trước
-        if not self._save_interim: 
+        save_interim = self._save_interim
+        if save_interim in self.MISSING_VALUES:
+            save_interim = self._default_save_interim
+        if not save_interim:
             return 
         path=Path(self._paths["interim_dir"])
         path.mkdir(parents=True, exist_ok=True)
