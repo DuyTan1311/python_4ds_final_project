@@ -33,7 +33,7 @@ class DataPipeline:
         raise NotImplementedError
 
     def _load_and_apply_config(self) -> None:
-        """Gọi ConfigLoader.load_config (đã có cache nên gọi nhiều lần không sao), sau đó lặp qua _configurables:
+        """Gọi ConfigLoader.load_config, sau đó lặp qua _configurables:
         với mỗi class lấy các section nó cần bằng get_sections(CONFIG_SECTIONS) rồi gọi apply_config."""
         raise NotImplementedError
 
@@ -50,7 +50,7 @@ class DataPipeline:
     def run_analyzing_phase(self) -> dict[str, float]:
         """Giai đoạn phân tích: gọi run_cleaning_phase, đưa dataframe sạch vào AOVAnalyzer.tra_loi_cau_hoi
         và trả về dict ngưỡng kích cầu theo ngành."""
-        # chỗ gọi AOVAnalyzer.tong_hop để xuất đáp án vào ket_qua/ (hàm chưa thiết kế)
+        # chỗ gọi AOVAnalyzer.tong_hop để xuất đáp án vào ket_qua/ (hàm này tui chưa thiết kế nên không cần quan tâm)
         raise NotImplementedError
 
     def run_visualization_phase(self, figure_dir: str | Path | None = None) -> None:
