@@ -6,6 +6,9 @@ from .exceptions import ConfigError
 # Thư viện tự thêm dùng để đọc file yaml
 import yaml
 
+# Thêm pandas
+import pandas as pd
+
 # Phần này là đường dẫn đến file cấu hình và file thư mục gốc của dự án, không cần đụng vào
 PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent.parent
 DEFAULT_CONFIG_PATH: Path = PROJECT_ROOT / "cau_hinh.yaml"
@@ -141,4 +144,11 @@ class Configurable(ABC):
         for key in key_list:
             if key not in config:
                 raise ConfigError(f"Cấu hình thiếu {key}")
+
+    @staticmethod
+    def is_empty_table(df: pd.DataFrame) -> bool:
+        """hàm check xem bảng có rỗng hay không"""
+        if df.empty():
+            return True
+        return False
 
