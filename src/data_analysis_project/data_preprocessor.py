@@ -9,12 +9,11 @@ from .exceptions import ConfigError, PipelineError
 
 # đường dẫn đến thư mục interim sẽ được cấu hình trong file cau_hinh.yaml và sẽ được nạp vào _config thông qua apply_config (do DataPipeline lấy từ ConfigLoader) nên khi viết code không cần quan tâm đến
 # trong file yaml cấu hình sẽ có flag save_interim, có thể set giá trị true/false để bật tắt ghi file csv, hàm _export_interim phải có điều kiện check flag này
-# khi cần đọc cấu hình trong các hàm bên dưới, dùng self._require_config()["<tên section>"]
 
 class DataPreprocessor(Configurable):
     """Class làm sạch dữ liệu thô: nhận một DataFrame, trả về một DataFrame đã sạch."""
 
-    CONFIG_SECTIONS: tuple[str, ...] = ("preprocess", "paths", "columns")
+    CONFIG_SECTIONS: tuple[str, ...] = ("preprocess", "paths")
     _raw: pd.DataFrame | None # dataframe raw
     _current: pd.DataFrame | None # dataframe đang được xử lý
     _step_log: list[dict[str, Any]] # danh sách lưu log mỗi lần chạy một bước làm sạch
