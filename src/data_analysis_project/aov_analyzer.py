@@ -113,7 +113,7 @@ class AOVAnalyzer(Configurable):
             .groupby(self._columns["col_order_id"], as_index=False).agg(
                 {
                     self._columns["col_time"]: "first",
-                    self._columns["col_price"]: "sum"
+                    self._columns["col_price"]: "sum" # gom thêm cột col_category bằng nunique nữa
                 }
             ).rename(columns={self._columns["col_price"]: self._columns["col_net_aov"]})
         )
@@ -135,7 +135,7 @@ class AOVAnalyzer(Configurable):
             self._df
             .groupby([self._columns["col_order_id"], self._columns["col_category"]], as_index=False).agg(
                 {
-                    self._columns["col_price"]: "sum"
+                    self._columns["col_price"]: "sum" # gom thêm col_time bằng first nữa
                 }
             ).rename(columns={self._columns["col_price"]: self._columns["col_spend"]})
         )
