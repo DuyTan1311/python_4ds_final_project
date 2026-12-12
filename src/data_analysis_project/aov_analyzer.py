@@ -113,7 +113,6 @@ class AOVAnalyzer(Configurable):
             .groupby(self._columns["col_order_id"], as_index=False).agg(
                 {
                     self._columns["col_time"]: "first",
-                    self._columns["col_category"]: "nunique",
                     self._columns["col_price"]: "sum"
                 }
             ).rename(columns={self._columns["col_price"]: self._columns["col_net_aov"]})
@@ -136,7 +135,6 @@ class AOVAnalyzer(Configurable):
             self._df
             .groupby([self._columns["col_order_id"], self._columns["col_category"]], as_index=False).agg(
                 {
-                    self._columns["col_time"]: "first",
                     self._columns["col_price"]: "sum"
                 }
             ).rename(columns={self._columns["col_price"]: self._columns["col_spend"]})
