@@ -82,7 +82,7 @@ class DataVisualizer(Configurable):
     def apply_config(self, config: dict[str, dict[str, Any]]) -> None:
         """Nhận một dict chứa các section mà class cần và gán vào các thuộc tính cấu hình."""
         # check trước khi apply
-        self.check_key(CONFIG_SECTIONS, config)
+        self.check_key(self.CONFIG_SECTIONS, config)
         self.check_key(["file_format", "figure_size", "dpi", "palette", "top_n_categories", "hist_bins"], config["visualizer"])
         self.check_key(["col_category", "col_time", "col_net_aov", "col_spend"], config["analysis"])
         self.check_key(["figure_dir"], config["paths"])
@@ -128,9 +128,6 @@ class DataVisualizer(Configurable):
     def _detect_table_type(self, df: pd.DataFrame) -> str:
         """Nhận biết df là bảng gì dựa vào cột: có _columns["col_net_aov"] thì trả TABLE_ORDER,
         có _columns["col_spend"] thì trả TABLE_CATEGORY, không khớp loại nào thì raise PipelineError kèm danh sách cột đang có."""
-        if not self._is_configured:
-            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
-
         if self._columns["col_net_aov"] in df.columns:
             return self.TABLE_ORDER
         if self._columns["col_spend"] in df.columns:
@@ -144,9 +141,6 @@ class DataVisualizer(Configurable):
         """Trả về bản copy của df có thêm các cột tháng, thứ trong tuần và giờ,
         tách từ cột thời điểm đặt hàng (_columns["col_time"]) gồm cả ngày tháng năm và giờ trong một ô, dùng cho biểu đồ theo mùa vụ."""
         # ví dụ cột gốc có giá trị 2018-03-14 15:42:07 thì phải tách thành các cột tháng, ngày, giờ, thứ riêng
-        if not self._is_configured:
-            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
-
         time_column = self._columns["col_time"]
         if time_column not in df.columns:
             raise PipelineError(f"Bảng thiếu cột thời điểm đặt hàng: {time_column}")
@@ -161,9 +155,6 @@ class DataVisualizer(Configurable):
     def _save_figure(self, fig: Figure, file_name: str, thu_muc_ra: Path) -> Path:
         """Lưu Figure thành file (tên file + _file_format) vào thu_muc_ra với _dpi đã cấu hình,
         tự tạo thư mục nếu chưa có, đóng figure bằng plt.close rồi trả về đường dẫn file đã lưu."""
-        if not self._is_configured:
-            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
-
         try:
             thu_muc_ra.mkdir(parents=True, exist_ok=True)
             file_path = thu_muc_ra / f"{file_name}.{self._file_format}"
@@ -182,14 +173,9 @@ class DataVisualizer(Configurable):
 
     def _plot_net_aov_distribution(self, df: pd.DataFrame, log: bool) -> Figure:
         """Phân bố Net AOV toàn sàn bằng histogram; log=True thì dùng thang log."""
-        if not self._is_configured:
-            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
-
-        values = df[self._columns["col_net_aov"]].dropna()
+        values = df[self._columns["col_net_aov"]]
         if log:
             values = values[values > 0]
-        if values.empty:
-            raise PipelineError("Không có Net AOV hợp lệ để vẽ histogram.")
 
         fig, ax = plt.subplots(figsize=self._figure_size, dpi=self._dpi)
         sns.histplot(
@@ -207,12 +193,7 @@ class DataVisualizer(Configurable):
 
     def _plot_net_aov_ecdf(self, df: pd.DataFrame) -> Figure:
         """ECDF của Net AOV toàn sàn."""
-        if not self._is_configured:
-            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
-
-        values = df[self._columns["col_net_aov"]].dropna()
-        if values.empty:
-            raise PipelineError("Không có Net AOV hợp lệ để vẽ ECDF.")
+        values = df[self._columns["col_net_aov"]]
 
         fig, ax = plt.subplots(figsize=self._figure_size, dpi=self._dpi)
         sns.ecdfplot(
@@ -232,9 +213,6 @@ class DataVisualizer(Configurable):
         """Violin Net AOV của từng tháng trên cùng một hình."""
         data = self._add_time_columns(df)
         value_column = self._columns["col_net_aov"]
-        data = data.dropna(subset=["month", value_column])
-        if data.empty:
-            raise PipelineError("Không có dữ liệu hợp lệ để vẽ violin theo tháng.")
 
         months = sorted(data["month"].unique())
         month_labels = [str(month) for month in months]
@@ -265,9 +243,6 @@ class DataVisualizer(Configurable):
 
         data = self._add_time_columns(df)
         value_column = self._columns["col_net_aov"]
-        data = data.dropna(subset=["day_of_week", "hour", value_column])
-        if data.empty:
-            raise PipelineError("Không có dữ liệu hợp lệ để vẽ heatmap thứ và giờ.")
 
         grid = data.pivot_table(
             index="day_of_week",
@@ -306,9 +281,6 @@ class DataVisualizer(Configurable):
         """Histogram phân bố Net AOV theo từng tháng (mỗi tháng một ô con)."""
         data = self._add_time_columns(df)
         value_column = self._columns["col_net_aov"]
-        data = data.dropna(subset=["month", value_column])
-        if data.empty:
-            raise PipelineError("Không có dữ liệu hợp lệ để vẽ histogram theo tháng.")
 
         months = sorted(data["month"].unique())
         ncols = min(3, len(months))
@@ -351,9 +323,6 @@ class DataVisualizer(Configurable):
         """Biểu đồ cột tổng doanh thu (tổng Net AOV) của từng tháng."""
         data = self._add_time_columns(df)
         value_column = self._columns["col_net_aov"]
-        data = data.dropna(subset=["month", value_column])
-        if data.empty:
-            raise PipelineError("Không có dữ liệu hợp lệ để vẽ doanh thu theo tháng.")
 
         monthly_revenue = data.groupby("month")[value_column].sum().sort_index()
 
@@ -376,12 +345,10 @@ class DataVisualizer(Configurable):
 
     def _plot_top_category_boxplot(self, df: pd.DataFrame) -> Figure:
         """Boxplot category spend của _top_n_categories ngành có tổng chi tiêu cao nhất."""
-        if not self._is_configured:
-            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
-
         category_column = self._columns["col_category"]
         spend_column = self._columns["col_spend"]
-        data = df.dropna(subset=[category_column, spend_column])
+        data = df.copy()
+
         top_categories = (
             data.groupby(category_column)[spend_column]
             .sum()
@@ -389,8 +356,6 @@ class DataVisualizer(Configurable):
             .head(self._top_n_categories)
             .index.tolist()
         )
-        if not top_categories:
-            raise PipelineError("Không có ngành hàng hợp lệ để vẽ boxplot.")
 
         data = data[data[category_column].isin(top_categories)]
         height = max(self._figure_size[1], len(top_categories) * 0.4)
@@ -414,15 +379,12 @@ class DataVisualizer(Configurable):
     def _plot_category_ecdf(self, df: pd.DataFrame) -> Figure:
         """ECDF category spend của 3 ngành đại diện cho nhóm nhiều đơn, số đơn trung bình và ít đơn."""
         # chọn 3 ngành bằng _pick_three_categories
-        if not self._is_configured:
-            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
 
         category_column = self._columns["col_category"]
         spend_column = self._columns["col_spend"]
-        data = df.dropna(subset=[category_column, spend_column])
+        data = df.copy()
+
         categories = self._pick_three_categories(data)
-        if not categories:
-            raise PipelineError("Không có ngành hàng hợp lệ để vẽ ECDF.")
 
         fig, ax = plt.subplots(figsize=self._figure_size, dpi=self._dpi)
         for index, category in enumerate(categories):
@@ -441,12 +403,11 @@ class DataVisualizer(Configurable):
 
     def _plot_category_hist(self, df: pd.DataFrame) -> Figure:
         """Histogram phân bố category spend theo ngành (mỗi ngành một ô con, lấy _top_n_categories ngành chi tiêu cao nhất)."""
-        if not self._is_configured:
-            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
 
         category_column = self._columns["col_category"]
         spend_column = self._columns["col_spend"]
-        data = df.dropna(subset=[category_column, spend_column])
+        data = df.copy()
+        
         top_categories = (
             data.groupby(category_column)[spend_column]
             .sum()
@@ -454,8 +415,6 @@ class DataVisualizer(Configurable):
             .head(self._top_n_categories)
             .index.tolist()
         )
-        if not top_categories:
-            raise PipelineError("Không có ngành hàng hợp lệ để vẽ histogram.")
 
         data = data[data[category_column].isin(top_categories)]
         ncols = min(3, len(top_categories))
@@ -496,9 +455,6 @@ class DataVisualizer(Configurable):
 
     def _pick_three_categories(self, df: pd.DataFrame) -> list[str]:
         """Xếp hạng các ngành theo số đơn rồi chọn 3 ngành: nhiều đơn nhất, ở giữa bảng xếp hạng và ít đơn nhất."""
-        if not self._is_configured:
-            raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
-
         # Bảng đầu vào có một dòng cho mỗi cặp (đơn, ngành).
         order_counts = (
             df.groupby(self._columns["col_category"])
