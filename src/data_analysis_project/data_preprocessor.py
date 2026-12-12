@@ -220,6 +220,7 @@ class DataPreprocessor(Configurable):
             "before": describe_before_step, 
             "after": describe_after_step
         })
+        self._export_interim(after_step, f"{len(self._step_log):02d}_{name.lstrip('_')}.csv")
         return after_step
     
     def _export_interim(self, df: pd.DataFrame, file_name: str) -> None:
