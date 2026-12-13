@@ -4,7 +4,7 @@ from typing import Any
 import pandas as pd
 
 from .config_loader import Configurable
-from .exceptions import ConfigError, DataLoadError, DataValidationError
+from .exceptions import ConfigError, DataLoadError, DataValidationError, PipelineError
 
 
 class DataLoader(Configurable):
@@ -145,7 +145,7 @@ class DataLoader(Configurable):
                 raise DataValidationError(f"Thiếu cột {','.join(cot_thieu)} trong file {file_path}")
 
         if self.empty_dataframe(df):
-            raise DataLoadError(f"File {file_path} không có dữ liệu.")
+            raise PipelineError(f"File {file_path} không có dữ liệu.")
 
         return df
 
@@ -171,7 +171,7 @@ class DataLoader(Configurable):
             raise DataValidationError(f"Không ghép được hai bảng theo cột '{on}': {e}") from e
         
         if self.empty_dataframe(merged_df):
-            raise DataValidationError(f"Merge hai bảng theo cột '{on}' trả về bảng rỗng.")
+            raise PipelineError(f"Merge hai bảng theo cột '{on}' trả về bảng rỗng.")
         
         return merged_df
 
