@@ -70,7 +70,7 @@ class DataPipeline:
         # 3. df_clean = DataPreprocessor.lam_sach(df_raw)
         # 4. AOVAnalyzer.input_cleaned_dataframe(df_clean)
         # 5. AOVAnalyzer.tong_hop(df_clean, "don"); AOVAnalyzer.tong_hop(df_clean, "don_nganh")
-        # 6. dap_an = AOVAnalyzer.tra_loi_cau_hoi(df_clean)
+        # 6. AOVAnalyzer.tra_loi_cau_hoi(df_clean)
         # 7. ve_bieu_do(AOVAnalyzer.order_table, figure_dir)
         # 8. ve_bieu_do(AOVAnalyzer.order_category_table, figure_dir)
         raise NotImplementedError
