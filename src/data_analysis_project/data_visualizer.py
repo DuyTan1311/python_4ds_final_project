@@ -114,6 +114,9 @@ class DataVisualizer(Configurable):
         if not self._is_configured:
             raise ConfigError("DataVisualizer chưa được nạp cấu hình.")
 
+        if is_empty_table(df):
+            raise PipelineError("Bảng rỗng, không thể vẽ biểu đồ")
+
         loai = self._detect_table_type(df)
         output_dir = self._paths["figure_dir"] if thu_muc_ra is None else Path(thu_muc_ra)
         saved_paths = []
