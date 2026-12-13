@@ -4,96 +4,185 @@ from typing import Any, Callable
 import pandas as pd
 
 from .config_loader import Configurable
+from .exceptions import ConfigError, PipelineError
 
 
 # đường dẫn đến thư mục interim sẽ được cấu hình trong file cau_hinh.yaml và sẽ được nạp vào _config thông qua apply_config (do DataPipeline lấy từ ConfigLoader) nên khi viết code không cần quan tâm đến
 # trong file yaml cấu hình sẽ có flag save_interim, có thể set giá trị true/false để bật tắt ghi file csv, hàm _export_interim phải có điều kiện check flag này
-# khi cần đọc cấu hình trong các hàm bên dưới, dùng self._require_config()["<tên section>"]
 
 class DataPreprocessor(Configurable):
     """Class làm sạch dữ liệu thô: nhận một DataFrame, trả về một DataFrame đã sạch."""
 
-    CONFIG_SECTIONS: tuple[str, ...] = ("preprocess", "paths", "columns")
+    CONFIG_SECTIONS: tuple[str, ...] = ("preprocess", "paths")
     _raw: pd.DataFrame | None # dataframe raw
     _current: pd.DataFrame | None # dataframe đang được xử lý
     _step_log: list[dict[str, Any]] # danh sách lưu log mỗi lần chạy một bước làm sạch
 
     # -- thuộc tính nạp từ config
-    _save_interim: bool # flag bật/tắt ghi file csv trung gian, được nạp vào bằng apply_config
+
+    # check export_interim chạy được hay không bằng đặc tính này
+    _save_interim: bool | None # flag bật/tắt ghi file csv trung gian, được nạp vào bằng apply_config
+    _default_save_interim: bool = False
+    
     _paths: dict[str, Path] # các đường dẫn thư mục, được nạp vào bằng apply_config
 
     def __init__(self) -> None:
         """Khởi tạo _config, _raw, _current về None, _step_log về danh sách rỗng.
         Cấu hình được đưa vào sau, qua apply_config do DataPipeline gọi."""
-        raise NotImplementedError
+        self._config,self._raw,self._current=None,None,None
+        self._step_log=[]
+        self._is_configured = False
+        self._save_interim = None
+        self._paths = {}
 
-    def apply_config(self, config: dict[str, dict[str, Any]]) -> None:
+    def apply_config(self, config: dict[str, dict[str, Any]]) -> None: # nhằm apply cau_hinh.yaml
         """Nhận một dict chứa các section mà class cần và gán nó vào các thuộc tính cần thiết"""
         # note: tham số config của hàm này là dictionary chứa các config đã phù hợp với class này
         # check xem có đủ các key external_dir, interim_dir, processed_dir, save_interim hay không bằng hàm check_key của Configurable
         # nếu đủ key (hàm check_key không raise exception) thì gán vào các thuộc tính nhận từ config tương ứng ở trên
         # với external_dir, interim_dir, processed_dir là các config đường dẫn thì gộp vào trong _paths
-        raise NotImplementedError
+        # check trước các sections class cần, có trong config ở cau_hinh.yaml chưa, hiện tại cần:
+        # paths:
+        #     external_dir: data/external
+        #     interim_dir: data/interim
+        #     processed_dir: data/processed
+        # preprocess:
+        #     save_interim: true
+        self.check_key(["preprocess", "paths"], config)
+        self.check_key(["external_dir", "interim_dir", "processed_dir"], config["paths"])
+        self.check_key(["save_interim"], config["preprocess"])
+        # nếu check_key hết và không raise, trả _save_interim về flag trong config["preprocess"]["save_interim"], xong lưu (hiện đang True):
+        self._save_interim=config["preprocess"]["save_interim"]
+        self._paths={
+            "external_dir": config["paths"]["external_dir"],
+            "interim_dir": config["paths"]["interim_dir"],
+            "processed_dir": config["paths"]["processed_dir"]
+        }
+        # đánh dấu đã nạp:
+        self._is_configured=True
 
     @property
     def raw_dataframe(self) -> pd.DataFrame | None:
         """thuộc tính read only, bên ngoài có thể gọi vào để xem dataframe raw nhưng không thể sửa"""
-        raise NotImplementedError
+        if self._raw is None: raise PipelineError # check nếu chưa có bảng thô thì cần làm sạch bằng lam_sach trước
+        return self._raw.copy()
 
     @property
     def step_log(self) -> list[dict[str, Any]]:
         """thuộc tính trả về một bản copy của _step_log"""
-        raise NotImplementedError
+        return self._step_log.copy()
 
     def lam_sach(self, df: pd.DataFrame) -> pd.DataFrame:
         """API public duy nhất, DataPipeline chỉ cần gọi hàm này để làm sạch toàn bộ dữ liệu thô, 
         clean_data chỉ cần gọi hàm _run_step để có thể đi qua các bước làm sạch, 
         sau bước cuối cùng thì gọi _export_processed để lưu kết quả"""
         # lưu ý: không được dùng _raw để thao tác, ở bước đầu tiên của quy trình làm sạch, luôn phải copy thành một dataframe khác rồi lưu vào _current
-        raise NotImplementedError
+        self._raw=df.copy()
+        self._current=self.raw_dataframe
+        self._step_log=[] # reset về rỗng khi bắt đầu làm sạch
+        steps=[
+            ("_convert_datetime", self._convert_datetime),
+            ("_handle_missing_values", self._handle_missing_values),
+            ("_filter_order_status", self._filter_order_status),
+            ("_normalize_categories", self._normalize_categories),
+            ("_fix_time_logic", self._fix_time_logic),
+            ("_drop_columns", self._drop_columns),
+            ("_remove_price_outliers", self._remove_price_outliers),
+            ("_filter_months", self._filter_months),
+            ("_filter_categories", self._filter_categories),
+        ]
+        for name,function in steps: self._current=self._run_step(name,function,self._current) 
+        self._export_processed(self._current,"df.csv")
+        return self._current.copy()
 
-    
     def _convert_datetime(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm chuyển cột ngày giờ từ kiểu string sang datetime"""
-        raise NotImplementedError
+        cac_cot_ngay=[
+            # sau data_loader
+            # dựa trên olist_orders_dataset.csv
+            "order_purchase_timestamp",
+            "order_approved_at",
+            "order_delivered_carrier_date",
+            "order_delivered_customer_date",
+            "order_estimated_delivery_date",
+            # dựa trên olist_order_items_dataset.csv 
+            "shipping_limit_date",
+        ]
+        for col in cac_cot_ngay:
+            df[col]=pd.to_datetime(df[col], errors="coerce")
+        return df
 
     def _handle_missing_values(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm xử lý các giá trị NaN"""
         # với cột product_category_name, gán nhãn 'unknown' cho các giá trị NaN
         # với giá trị NaN ở cột order_delivered_customer_data, chỉ lọc lấy các dòng có order_status là 'delivered', các dòng khác bỏ
-        raise NotImplementedError
+        df["product_category_name"]=df["product_category_name"].fillna("unknown")
+        has_NaN=df["order_delivered_customer_date"].isna()
+        is_delivered=df["order_status"]=="delivered"
+        df=df.drop(df[has_NaN & ~is_delivered].index) # giữ lại 'delivered' & NaN và các dòng k phải là NaN
+        return df
 
     def _normalize_categories(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm chuẩn hóa tên các danh mục ngành hàng"""
         # danh mục ngành hàng đang ở tiếng Bồ Đào Nha, cần chuyển sang tiếng Anh thông qua bảng product_category_nam_translation.csv ở thư mục external
-        raise NotImplementedError
+        path=Path(self._paths["external_dir"])/"product_category_name_translation.csv"
+        categories=pd.read_csv(path,encoding="utf-8-sig")
+        dict_from_P_to_Eng=dict(zip(categories.iloc[:,0], categories.iloc[:,1]))
+        df["product_category_name"]=df["product_category_name"].replace(dict_from_P_to_Eng)
+        return df
+        
 
     def _fix_time_logic(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm sửa các lỗi logic về thời gian"""
-        # có vài dòng có thời gian giao cho bên vận chuyển trước thời gian duyệt đơn, bỏ mấy dòng này đi
-        # có vài dòng có thời gian khách nhận hàng trước thời gian giao cho bên vận chuyển, mấy dòng này cũng bỏ luôn
-        raise NotImplementedError
+        # có vài dòng có thời gian giao cho bên vận chuyển trước thời gian duyệt đơn, bỏ mấy dòng này đi (1)
+        # có vài dòng có thời gian khách nhận hàng trước thời gian giao cho bên vận chuyển, mấy dòng này cũng bỏ luôn (2)
+        duyet=df["order_approved_at"]
+        giao_vc=df["order_delivered_carrier_date"]
+        khach_nhan=df["order_delivered_customer_date"]
+        df=df.drop(df[(giao_vc<duyet) | (khach_nhan < giao_vc)].index)
+        return df
 
     def _remove_price_outliers(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm loại bỏ outlier khỏi cột giá tiền"""
         # có một số sản phẩm có giá tiền quá lớn, có thể loại bỏ outlier bằng IQR
         # nhớ loại bỏ theo ngành hàng (categories) nha, không phải trên toàn tập dữ liệu đâu
-        raise NotImplementedError
+        k=1.5 # giả sử hệ số kéo dài
+        q1=df.groupby("product_category_name")["price"].transform("quantile",0.25)
+        q3=df.groupby("product_category_name")["price"].transform("quantile",0.75)
+        iqr=q3-q1
+        can_duoi=q1-k*iqr
+        can_tren=q3+k*iqr
+        outliers=(df["price"]<can_duoi) | (df["price"]>can_tren)
+        df=df.drop(df[outliers].index)
+        return df
 
+    #hai hàm filter sử dụng số lần khách đặt hàng, dựa trên thời gian từ "order_purchase_timestamp"
     def _filter_months(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm xử lý các tháng có số đơn hàng quá thấp"""
         # có các tháng có số đơn hàng quá thấp (< 200 đơn), cần bỏ luôn các đơn thuộc tháng này để tránh nhiễu
-        raise NotImplementedError
+        low_orders=200 # giả sử các tháng có số đơn hàng quá thấp hơn low_orders đơn
+        thang=df["order_purchase_timestamp"].dt.to_period("M")
+        so_don=df.groupby(thang)["order_id"].nunique() # đếm đơn mỗi tháng
+        thang_du=so_don[so_don >= low_orders].index
+        df=df[thang.isin(thang_du)]
+        return df
 
     def _filter_categories(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm xử lý các ngành hàng có số đơn hàng quá thấp"""
         # có một số ngành hàng với số đơn quá ít, gộp danh mục các ngành đó lại thành 'other_categories', kể cả mục 'unknown' ở trên cũng gộp vào đây
-        raise NotImplementedError
+        df=df.copy() # đè lên
+        nganh = df["product_category_name"]
+        so_don = df.groupby("product_category_name")["order_id"].nunique()   # số đơn mỗi ngành
+        gop = nganh.isin(so_don[so_don < 30].index) | (nganh == "unknown")
+        df.loc[gop, "product_category_name"]="other_categories"
+        return df
 
     def _filter_order_status(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm lọc các đơn hàng theo trạng thái đơn"""
         # chỉ giữ lại các dòng có order_status là 'delivered', các dòng khác bỏ
-        raise NotImplementedError
+        is_delivered=df["order_status"]=="delivered"
+        df=df[is_delivered]
+        return df
 
     def _drop_columns(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm bỏ các cột không cần thiết cho bài toán"""
@@ -108,8 +197,9 @@ class DataPreprocessor(Configurable):
             'order_delivered_carrier_date', 'order_delivered_customer_date',
             'order_estimated_delivery_date', 'shipping_limit_date',
         ]
-        raise NotImplementedError
-
+        df=df.drop(columns=cols_to_drop, errors="ignore")
+        return df
+    
     def _run_step(
         self,
         name: str,
@@ -118,19 +208,52 @@ class DataPreprocessor(Configurable):
     ) -> pd.DataFrame:
         """hàm thực thi đúng 1 bước làm sạch bất kỳ được truyền vào và ghi log vào _step_log, 
         xuất file csv trung gian ra thư mục interim"""
-        raise NotImplementedError
-
+        
+        describe_before_step=self.describe(df) # phương thức describe(df) làm ở dưới
+        after_step=step(df)
+        describe_after_step=self.describe(after_step)
+        #append log vào _step_log:
+        self._step_log.append({
+            "step": name,
+            #thông số df, trước và sau chạy step lọc
+            "before": describe_before_step, 
+            "after": describe_after_step
+        })
+        self._export_interim(after_step, f"{len(self._step_log):02d}_{name.lstrip('_')}.csv")
+        return after_step
+    
     def _export_interim(self, df: pd.DataFrame, file_name: str) -> None:
         """hàm xuất dataframe trung gian sang thư mục interim dưới dạng file csv, 
         tên file được truyền vào từ tham số đầu vào"""
-        raise NotImplementedError
+        if not self._is_configured: 
+            raise ConfigError('DataPreprocessor chua nap cau hinh') # check nếu chưa nạp cấu hình thì cần nạp qua apply_config trước
+        save_interim = self._save_interim
+        if save_interim in self.MISSING_VALUES:
+            save_interim = self._default_save_interim
+        if not save_interim:
+            return 
+        path=Path(self._paths["interim_dir"])
+        path.mkdir(parents=True, exist_ok=True)
+        df.to_csv(path/file_name, index=False)
 
     def _export_processed(self, df: pd.DataFrame, file_name: str) -> None:
         """hàm xuất dataframe đã làm sạch hoàn chỉnh (sau bước cuối cùng) sang thư mục processed dưới dạng file csv, 
         tên file được truyền vào từ tham số đầu vào"""
-        raise NotImplementedError
+        if not self._is_configured: 
+            raise ConfigError('DataPreprocessor chua nap cau hinh') # check nếu chưa nạp cấu hình thì cần nạp qua apply_config trước
+        
+        path=Path(self._paths["processed_dir"])
+        path.mkdir(parents=True, exist_ok=True)
+        df.to_csv(path/file_name, index=False)
 
     @staticmethod
     def describe(df: pd.DataFrame) -> dict[str, int]:
         """Trả về thông số của dataframe: số dòng, số cột, số ô NaN (dùng để ghi log trước/sau mỗi bước)."""
-        raise NotImplementedError
+        bang_thieu = df.isna()
+        thieu_moi_cot = bang_thieu.sum()
+        tong_thieu = thieu_moi_cot.sum()
+        return {
+            "so_dong": len(df),
+            "so_cot": len(df.columns),
+            "so_o_thieu": tong_thieu
+        }

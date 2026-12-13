@@ -1,0 +1,75 @@
+from pathlib import Path
+
+import pandas as pd
+
+from .aov_analyzer import AOVAnalyzer
+from .config_loader import ConfigLoader, Configurable
+from .data_loader import DataLoader
+from .data_preprocessor import DataPreprocessor
+from .data_visualizer import DataVisualizer
+
+
+class DataPipeline:
+    """Điều phối năm class ConfigLoader, DataLoader, DataPreprocessor, AOVAnalyzer, DataVisualizer:
+    nạp cấu hình, rồi chạy lần lượt các giai đoạn nạp dữ liệu, làm sạch, phân tích và trực quan hóa."""
+
+    _config_loader: ConfigLoader
+    _data_loader: DataLoader
+    _data_preprocessor: DataPreprocessor
+    _aov_analyzer: AOVAnalyzer
+    _data_visualizer: DataVisualizer
+    _configurables: list[Configurable]  # bốn class con cần nạp cấu hình, dùng để lặp trong _load_and_apply_config
+
+    def __init__(
+        self,
+        config_loader: ConfigLoader,
+        data_loader: DataLoader,
+        data_preprocessor: DataPreprocessor,
+        aov_analyzer: AOVAnalyzer,
+        data_visualizer: DataVisualizer,
+    ) -> None:
+        """Nhận năm component đã khởi tạo (chưa nạp cấu hình) từ chay.py, gán vào các thuộc tính
+        và gom bốn class kế thừa Configurable vào _configurables."""
+        raise NotImplementedError
+
+    def _load_and_apply_config(self) -> None:
+        """Gọi ConfigLoader.load_config, sau đó lặp qua _configurables:
+        với mỗi class lấy các section nó cần bằng get_sections(CONFIG_SECTIONS) rồi gọi apply_config."""
+        raise NotImplementedError
+
+    def run_load_phase(self) -> pd.DataFrame:
+        """Giai đoạn nạp dữ liệu: gọi _load_and_apply_config, rồi gọi DataLoader.nap_du_lieu
+        (không truyền đường dẫn, dùng raw_dir trong cấu hình) và trả về dataframe đã nạp."""
+        raise NotImplementedError
+
+    def run_cleaning_phase(self) -> pd.DataFrame:
+        """Giai đoạn làm sạch: gọi run_load_phase, đưa dataframe nhận được vào DataPreprocessor.lam_sach
+        và trả về dataframe sạch."""
+        raise NotImplementedError
+
+    def run_analyzing_phase(self) -> dict[str, float]:
+        """Giai đoạn phân tích: gọi run_cleaning_phase, đưa dataframe sạch vào AOVAnalyzer.tra_loi_cau_hoi
+        và trả về dict ngưỡng kích cầu theo ngành."""
+        # chỗ gọi AOVAnalyzer.tong_hop để xuất đáp án vào ket_qua/ (hàm này tui chưa thiết kế nên không cần quan tâm)
+        raise NotImplementedError
+
+    def run_visualization_phase(self, figure_dir: str | Path | None = None) -> None:
+        """Giai đoạn trực quan hóa: gọi run_analyzing_phase, lấy order_table và order_category_table
+        từ AOVAnalyzer rồi gọi DataVisualizer.ve_bieu_do hai lần, mỗi lần một bảng.
+        figure_dir mặc định None, khi đó ve_bieu_do dùng thư mục trong cấu hình."""
+        raise NotImplementedError
+
+    def run_pipeline(self, figure_dir: str | Path | None = None) -> None:
+        """Chạy toàn bộ pipeline, viết tường minh từng bước (không gọi lại các hàm run_*_phase) để dễ đọc luồng."""
+        # 1. _load_and_apply_config()
+        # 2. df_raw = DataLoader.nap_du_lieu()
+        # 3. df_clean = DataPreprocessor.lam_sach(df_raw)
+        # 4. dap_an = AOVAnalyzer.tra_loi_cau_hoi(df_clean)
+        #    chỗ gọi AOVAnalyzer.tong_hop để xuất đáp án vào ket_qua/ (hàm chưa thiết kế)
+        # 5. ve_bieu_do(AOVAnalyzer.order_table, figure_dir)
+        # 6. ve_bieu_do(AOVAnalyzer.order_category_table, figure_dir)
+        raise NotImplementedError
+
+    def __repr__(self) -> str:
+        """Trả về chuỗi mô tả pipeline: đã nạp cấu hình hay chưa và các class con đã được apply cấu hình chưa."""
+        raise NotImplementedError
