@@ -48,9 +48,13 @@ class DataPipeline:
         raise NotImplementedError
 
     def run_analyzing_phase(self) -> dict[str, float]:
-        """Giai đoạn phân tích: gọi run_cleaning_phase, đưa dataframe sạch vào AOVAnalyzer.tra_loi_cau_hoi
-        và trả về dict ngưỡng kích cầu theo ngành."""
-        # chỗ gọi AOVAnalyzer.tong_hop để xuất đáp án vào ket_qua/ (hàm này tui chưa thiết kế nên không cần quan tâm)
+        """Giai đoạn phân tích: gọi run_cleaning_phase, nạp dataframe sạch vào AOVAnalyzer,
+        xuất hai bảng thống kê mô tả rồi trả về dict ngưỡng kích cầu theo ngành."""
+        # df_clean = run_cleaning_phase()
+        # AOVAnalyzer.input_cleaned_dataframe(df_clean)
+        # AOVAnalyzer.tong_hop(df_clean, "don"); 
+        # AOVAnalyzer.tong_hop(df_clean, "don_nganh")
+        # trả về AOVAnalyzer.tra_loi_cau_hoi(df_clean)
         raise NotImplementedError
 
     def run_visualization_phase(self, figure_dir: str | Path | None = None) -> None:
@@ -64,10 +68,11 @@ class DataPipeline:
         # 1. _load_and_apply_config()
         # 2. df_raw = DataLoader.nap_du_lieu()
         # 3. df_clean = DataPreprocessor.lam_sach(df_raw)
-        # 4. dap_an = AOVAnalyzer.tra_loi_cau_hoi(df_clean)
-        #    chỗ gọi AOVAnalyzer.tong_hop để xuất đáp án vào ket_qua/ (hàm chưa thiết kế)
-        # 5. ve_bieu_do(AOVAnalyzer.order_table, figure_dir)
-        # 6. ve_bieu_do(AOVAnalyzer.order_category_table, figure_dir)
+        # 4. AOVAnalyzer.input_cleaned_dataframe(df_clean)
+        # 5. AOVAnalyzer.tong_hop(df_clean, "don"); AOVAnalyzer.tong_hop(df_clean, "don_nganh")
+        # 6. dap_an = AOVAnalyzer.tra_loi_cau_hoi(df_clean)
+        # 7. ve_bieu_do(AOVAnalyzer.order_table, figure_dir)
+        # 8. ve_bieu_do(AOVAnalyzer.order_category_table, figure_dir)
         raise NotImplementedError
 
     def __repr__(self) -> str:
