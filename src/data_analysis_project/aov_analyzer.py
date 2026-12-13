@@ -1,6 +1,7 @@
 from typing import Any
 
 import pandas as pd
+from pathlib import Path
 
 from .config_loader import Configurable
 from .exceptions import ConfigError, PipelineError
@@ -10,7 +11,8 @@ class AOVAnalyzer(Configurable):
     """Nhận dataframe đã làm sạch, tính Net AOV theo đơn, category spend theo (đơn, ngành)
     và ngưỡng kích cầu theo từng ngành; cache các bảng sau gom nhóm để DataVisualizer dùng."""
 
-    CONFIG_SECTIONS: tuple[str, ...] = ("analysis",)
+    CONFIG_SECTIONS: tuple[str, ...] = ("analysis", "paths")
+    VALID_AGG_VALUE: tuple[str, ...] = ("don", "don_nganh")
 
     _df: pd.DataFrame | None  # dataframe đã làm sạch, được nạp qua input_cleaned_dataframe
     _order_table: pd.DataFrame | None  # cache: bảng gom theo order_id (order_id, thời điểm mua, net_aov)
@@ -20,6 +22,7 @@ class AOVAnalyzer(Configurable):
     # -- thuộc tính nạp từ config (section analysis), được nạp vào bằng apply_config
     _threshold_quantile: float  # phân vị dùng làm ngưỡng kích cầu (0.75)
     _columns: dict[str, str]  # các cột trong có key dạng col_* thì gộp vào đây
+    _paths: dict[str, Path]  # NOTE: các đường dẫn thư mục
 
     def __init__(self) -> None:
         """Khởi tạo _df, _order_table, _order_category_table về None, _thresholds về dict rỗng,
@@ -34,12 +37,8 @@ class AOVAnalyzer(Configurable):
 
     def apply_config(self, config: dict[str, dict[str, Any]]) -> None:
         """Nhận một dict chứa các section mà class cần và gán vào _threshold_quantile
-        cùng các thuộc tính tên cột (_col_*)."""
-        # check_key(CONFIG_SECTIONS, config), rồi check_key các key trong config["analysis"]:
-        #   threshold_quantile, col_order_id, col_category, col_time, col_price, col_net_aov, col_spend
-        # threshold_quantile phải nằm trong khoảng (0, 1), nếu không thì raise ConfigError
-        # _columns lấy từ các key col_* trong yaml và gộp vào thành một dict
-        # đánh dấu _is_configured = True
+        cùng các thuộc tính tên cột (_col_*) và paths."""
+
         self.check_key(list(self.CONFIG_SECTIONS), config)
         self.check_key(
             [
@@ -52,35 +51,74 @@ class AOVAnalyzer(Configurable):
                 "col_spend"
                 ],
                 config["analysis"])
+        self.check_key(["table_dir"], config["paths"])
+
         try:
             threshold_quantile = float(config["analysis"]["threshold_quantile"])
         except (ValueError, TypeError):
             raise ConfigError("threshold_quantile phải là số")
         if not 0 < threshold_quantile < 1:
             raise ConfigError("threshold_quantile phải nằm trong khoảng (0, 1)")
+        
         self._threshold_quantile = threshold_quantile
         self._columns = {k: v for k, v in config["analysis"].items() if k.startswith("col_")}
+        self._paths = {"table_dir": config["paths"]["table_dir"]}
         self._is_configured = True
 
     def tra_loi_cau_hoi(self, df: pd.DataFrame) -> dict[str, float]:
-        """API public, DataPipeline chỉ cần gọi hàm này: nhận dataframe đã làm sạch, nạp dữ liệu,
-        tính Net AOV và category spend (cache hai bảng gom nhóm cho DataVisualizer),
-        rồi trả về dict {ngành: ngưỡng kích cầu}, chính là đáp án của đề tài."""
-        # lần lượt gọi: input_cleaned_dataframe(df) -> calculate_net_aov() -> calculate_category_spend()
-        # -> calculate_threshold(self._order_category_table)
-        # raise ConfigError nếu chưa apply_config
-        # [Bổ sung]: ko cần check apply_config vì hàm input_cleaned_dataframe đã check rồi
-        self.input_cleaned_dataframe(df)
-        self.calculate_net_aov()
-        self.calculate_category_spend()
+        """API public: kiểm tra hai bảng cache và chỉ gom nhóm bảng nào còn thiếu (bảng nào tong_hop đã tính thì dùng lại),
+        rồi tính ngưỡng và trả về dict {ngành: ngưỡng kích cầu}, chính là đáp án của đề tài.
+        Tham số df là dataframe đã làm sạch theo giao diện đề yêu cầu, dữ liệu tính toán lấy từ _df
+        đã nạp qua input_cleaned_dataframe. Sau khi chạy xong, cả hai bảng cache đều có dữ liệu cho DataVisualizer."""
+        if not self.is_configured:
+            raise ConfigError("AOVAnalyzer chưa được nạp config.")
+        if self._order_table is None:
+            self.calculate_net_aov()
+        if self._order_category_table is None:
+            self.calculate_category_spend()
         return self.calculate_threshold(self._order_category_table)
+
+    def tong_hop(self, df: pd.DataFrame, theo: str) -> pd.DataFrame:
+        """API public: gom nhóm dữ liệu đã nạp theo tham số theo ("don" hoặc "don_nganh"), trả về dataframe
+        thống kê mô tả của bảng sau gom nhóm và xuất bảng đó ra ket_qua/bang/.
+        Tham số df là dataframe đã làm sạch theo giao diện đề yêu cầu, dữ liệu tính toán lấy từ _df
+        đã nạp qua input_cleaned_dataframe. Quy ước: gọi sau input_cleaned_dataframe và trước tra_loi_cau_hoi."""
+        
+        if not self.is_configured:
+            raise ConfigError("AOVAnalyzer chưa được nạp config.")
+        if self._df is None:
+            raise PipelineError("AOVAnalyzer chưa được nạp dữ liệu, cần gọi input_cleaned_dataframe trước.")
+        if theo not in self.VALID_AGG_VALUE:
+            raise PipelineError(
+                f"Tham số theo '{theo}' không hợp lệ, chỉ nhận: {', '.join(self.VALID_AGG_VALUE)}"
+            )
+
+        # luôn có cột ngưỡng trong bảng mô tả; dùng set để không trùng khi yaml đặt 0.25 hoặc 0.5
+        percentiles = sorted({0.25, 0.5, self._threshold_quantile})
+
+        if theo == "don":
+            self.calculate_net_aov()
+            bang_mo_ta = (
+                self._order_table[self._columns["col_net_aov"]]
+                .describe(percentiles=percentiles)
+                .to_frame()
+                .T
+            )
+        else:  # theo == "don_nganh"
+            self.calculate_category_spend()
+            bang_mo_ta = (
+                self._order_category_table
+                .groupby(self._columns["col_category"])[self._columns["col_spend"]]
+                .describe(percentiles=percentiles)
+            )
+
+        self._export_table(bang_mo_ta, f"thong_ke_{theo}.csv")
+        return bang_mo_ta
 
     def input_cleaned_dataframe(self, df: pd.DataFrame) -> None:
         """Nhận vào dataframe đã làm sạch, kiểm tra đủ các cột cần dùng, gán vào _df
-        và reset toàn bộ cache (hai bảng và _thresholds) của lần phân tích trước."""
-        # các cột bắt buộc: _col_order_id, _col_category, _col_time, _col_price
-        # thiếu cột nào thì raise PipelineError, gom các cột thiếu để báo một lần
-        # nên lưu bản copy của df, không giữ tham chiếu tới bảng của DataPreprocessor
+        và reset toàn bộ cache (hai bảng và _thresholds) của lần phân tích trước. 
+        Hàm này chỉ do DataPipeline gọi, trước tong_hop và tra_loi_cau_hoi."""
         if not self.is_configured:
             raise ConfigError("AOVAnalyzer chưa được nạp config.")
     
@@ -96,8 +134,7 @@ class AOVAnalyzer(Configurable):
         self._df = df_clean
         self._order_table = None
         self._order_category_table = None
-        self._thresholds = {}
-        
+        self._thresholds = {}     
 
     def calculate_net_aov(self) -> pd.Series:
         """Gom _df theo order_id, thêm cột net_aov (tổng price của đơn) vào bảng gom,
@@ -113,6 +150,7 @@ class AOVAnalyzer(Configurable):
             .groupby(self._columns["col_order_id"], as_index=False).agg(
                 {
                     self._columns["col_time"]: "first",
+                    self._columns["col_category"]: "nunique",
                     self._columns["col_price"]: "sum"
                 }
             ).rename(columns={self._columns["col_price"]: self._columns["col_net_aov"]})
@@ -135,6 +173,7 @@ class AOVAnalyzer(Configurable):
             self._df
             .groupby([self._columns["col_order_id"], self._columns["col_category"]], as_index=False).agg(
                 {
+                    self._columns["col_time"]: "first",
                     self._columns["col_price"]: "sum"
                 }
             ).rename(columns={self._columns["col_price"]: self._columns["col_spend"]})
@@ -151,6 +190,7 @@ class AOVAnalyzer(Configurable):
         # [Bổ sung] nếu thiếu col_order_id thì raise lỗi, vì bảng gom theo (đơn, ngành)
         if not self.is_configured:
             raise ConfigError("AOVAnalyzer chưa được nạp config.")
+        
         required_columns = [self._columns["col_category"], self._columns["col_spend"], self._columns["col_order_id"]]
         missing_columns = [col for col in required_columns if col not in bang_don_nganh.columns]
         if missing_columns:
@@ -162,6 +202,16 @@ class AOVAnalyzer(Configurable):
         )
         self._thresholds = thresholds.to_dict()
         return dict(self._thresholds)
+
+    def _export_table(self, df: pd.DataFrame, file_name: str) -> None:
+        """Xuất dataframe sang file csv trong thư mục table_dir lấy từ cấu hình, tên file được truyền vào.
+        Giữ index vì bảng mô tả theo ngành có ngành hàng nằm ở index."""
+        if not self.is_configured:
+            raise ConfigError("AOVAnalyzer chưa được nạp config.")
+
+        thu_muc = Path(self._paths["table_dir"])
+        thu_muc.mkdir(parents=True, exist_ok=True)
+        df.to_csv(thu_muc / file_name, index=True)
 
     @property
     def order_table(self) -> pd.DataFrame | None:
