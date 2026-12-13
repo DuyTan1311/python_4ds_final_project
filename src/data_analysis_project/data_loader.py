@@ -169,6 +169,10 @@ class DataLoader(Configurable):
             merged_df = pd.merge(first_df, second_df, on=on, how=how, validate=validate)
         except (pd.errors.MergeError, ValueError) as e:
             raise DataValidationError(f"Không ghép được hai bảng theo cột '{on}': {e}") from e
+        
+        if self.empty_dataframe(merged_df):
+            raise DataValidationError(f"Merge hai bảng theo cột '{on}' trả về bảng rỗng.")
+        
         return merged_df
 
     def __repr__(self) -> str:
