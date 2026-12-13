@@ -144,6 +144,9 @@ class DataLoader(Configurable):
             if cot_thieu:
                 raise DataValidationError(f"Thiếu cột {','.join(cot_thieu)} trong file {file_path}")
 
+        if self.empty_dataframe(df):
+            raise DataLoadError(f"File {file_path} không có dữ liệu.")
+
         return df
 
     def _merge_tables(
