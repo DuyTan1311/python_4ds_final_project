@@ -148,8 +148,8 @@ class DataPreprocessor(Configurable):
         # có một số sản phẩm có giá tiền quá lớn, có thể loại bỏ outlier bằng IQR
         # nhớ loại bỏ theo ngành hàng (categories) nha, không phải trên toàn tập dữ liệu đâu
         k=1.5 # giả sử hệ số kéo dài
-        q1=df["price"].quantile(0.25)
-        q3=df["price"].quantile(0.75)
+        q1=df.groupby("product_category_name")["price"].transform("quantile",0.25)
+        q3=df.groupby("product_category_name")["price"].transform("quantile",0.75)
         iqr=q3-q1
         can_duoi=q1-k*iqr
         can_tren=q3+k*iqr
@@ -220,6 +220,7 @@ class DataPreprocessor(Configurable):
             "before": describe_before_step, 
             "after": describe_after_step
         })
+        self._export_interim(after_step, f"{len(self._step_log):02d}_{name.lstrip('_')}.csv")
         return after_step
     
     def _export_interim(self, df: pd.DataFrame, file_name: str) -> None:
