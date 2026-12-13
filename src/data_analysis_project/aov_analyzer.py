@@ -24,6 +24,8 @@ class AOVAnalyzer(Configurable):
     _columns: dict[str, str]  # các cột trong có key dạng col_* thì gộp vào đây
     _paths: dict[str, Path]  # NOTE: các đường dẫn thư mục
 
+    _default_threshold_quantile: float = 0.75  # dùng khi yaml để trống threshold_quantile
+
     def __init__(self) -> None:
         """Khởi tạo _df, _order_table, _order_category_table về None, _thresholds về dict rỗng,
         _is_configured về False. Cấu hình được đưa vào sau, qua apply_config do DataPipeline gọi."""
@@ -53,10 +55,13 @@ class AOVAnalyzer(Configurable):
                 config["analysis"])
         self.check_key(["table_dir"], config["paths"])
 
+        raw_quantile = config["analysis"]["threshold_quantile"]
+        if raw_quantile is None:  # yaml để trống thì dùng mặc định
+            raw_quantile = self._default_threshold_quantile
         try:
-            threshold_quantile = float(config["analysis"]["threshold_quantile"])
-        except (ValueError, TypeError):
-            raise ConfigError("threshold_quantile phải là số")
+            threshold_quantile = float(raw_quantile)
+        except (ValueError, TypeError) as e:
+            raise ConfigError("threshold_quantile phải là số") from e
         if not 0 < threshold_quantile < 1:
             raise ConfigError("threshold_quantile phải nằm trong khoảng (0, 1)")
         
