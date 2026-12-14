@@ -1,6 +1,6 @@
 """Fixture dùng chung cho các file test."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -369,3 +369,120 @@ def loaded_analyzer(configured_analyzer, analysis_df):
     """AOVAnalyzer đã apply_config và đã nạp bảng sạch, chưa có bảng cache nào."""
     configured_analyzer.input_cleaned_dataframe(analysis_df)
     return configured_analyzer
+
+# ---------- Dữ liệu giả cho DataVisualizer ----------
+
+@pytest.fixture
+def visualizer_config(tmp_path: Path) -> dict[str, dict[str, Any]]:
+    """Cấu hình riêng cho visualizer, ảnh được lưu vào thư mục tạm.
+
+    Chọn 4 ngành trong 5 ngành để kiểm tra lọc top và ẩn ô subplot thừa.
+    Kích thước, dpi và số bin nhỏ giúp các test vẽ và lưu ảnh chạy nhanh.
+    """
+    return {
+        "visualizer": {
+            "file_format": "png",
+            "figure_size": [8, 5],
+            "dpi": 72,
+            "palette": ["#0072B2", "#E69F00", "#009E73"],
+            "top_n_categories": 4,
+            "hist_bins": 5,
+        },
+        "analysis": {
+            "threshold_quantile": 0.75,
+            "col_order_id": "order_id",
+            "col_category": "product_category_name",
+            "col_time": "order_purchase_timestamp",
+            "col_price": "price",
+            "col_net_aov": "net_aov",
+            "col_spend": "category_spend",
+        },
+        "paths": {"figure_dir": tmp_path / "ket_qua" / "hinh"},
+    }
+
+
+@pytest.fixture
+def close_figures() -> Iterator[None]:
+    """Đóng figure do test tạo, kể cả khi test lỗi; giữ các figure có từ trước.
+
+    configured_visualizer tự dùng fixture này. Test tự khởi tạo visualizer
+    hoặc Figure có thể yêu cầu close_figures trực tiếp.
+    """
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    existing_figures = set(plt.get_fignums())
+    try:
+        yield
+    finally:
+        for number in set(plt.get_fignums()) - existing_figures:
+            plt.close(number)
+
+
+@pytest.fixture
+def configured_visualizer(visualizer_config, close_figures):
+    """DataVisualizer đã nạp cấu hình; dọn figure sau khi test kết thúc."""
+    from data_analysis_project.data_visualizer import DataVisualizer
+
+    visualizer = DataVisualizer()
+    visualizer.apply_config(visualizer_config)
+    return visualizer
+
+
+@pytest.fixture
+def order_table() -> pd.DataFrame:
+    """Bảng gom theo đơn: 12 đơn, 4 tháng chưa sắp xếp, qua hai năm.
+
+    Tổng theo tháng: 2017-11 = 60, 2017-12 = 150,
+    2018-01 = 240, 2018-11 = 330.
+    Ba đơn 2017-11 cùng thứ Hai, giờ 10: count = 3, median = 20.
+    Các giá trị đều dương, mỗi tháng có 3 giá trị khác nhau để vẽ violin.
+    """
+    return pd.DataFrame({
+        "order_id": [f"o{index:03d}" for index in range(12)],
+        "order_purchase_timestamp": pd.to_datetime([
+            "2018-01-03 15:00:00",
+            "2017-11-06 10:00:00",
+            "2018-11-04 23:00:00",
+            "2017-12-01 08:00:00",
+            "2017-11-06 10:15:00",
+            "2018-01-04 16:00:00",
+            "2017-12-02 09:00:00",
+            "2018-11-05 00:00:00",
+            "2017-11-13 10:30:00",
+            "2017-12-03 11:00:00",
+            "2018-01-05 17:00:00",
+            "2018-11-06 12:00:00",
+        ]),
+        "net_aov": [70.0, 10.0, 100.0, 40.0, 20.0, 80.0,
+                    50.0, 110.0, 30.0, 60.0, 90.0, 120.0],
+    })
+
+
+@pytest.fixture
+def order_category_table() -> pd.DataFrame:
+    """Bảng gom theo (đơn, ngành), mỗi cặp chỉ xuất hiện một lần.
+
+    Số đơn giảm dần: books (5), toys (4), beauty (3), sports (2), electronics (1).
+    Tổng chi giảm dần: sports (400), electronics (300), beauty (180), toys (100), books (50).
+    Ba ngành đại diện theo số đơn: books, beauty, electronics.
+    Thứ tự dòng cố ý khác thứ tự xếp hạng để phát hiện việc chọn sai ngành.
+    """
+    rows = []
+    category_values = {
+        "toys": [10.0, 20.0, 30.0, 40.0],
+        "electronics": [300.0],
+        "books": [6.0, 8.0, 10.0, 12.0, 14.0],
+        "sports": [150.0, 250.0],
+        "beauty": [40.0, 60.0, 80.0],
+    }
+    for category, values in category_values.items():
+        for index, spend in enumerate(values):
+            rows.append({
+                "order_id": f"o{index:03d}",
+                "product_category_name": category,
+                "category_spend": spend,
+            })
+    return pd.DataFrame(rows)
