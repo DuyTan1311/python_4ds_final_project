@@ -144,7 +144,7 @@ class DataLoader(Configurable):
             if cot_thieu:
                 raise DataValidationError(f"Thiếu cột {','.join(cot_thieu)} trong file {file_path}")
 
-        if self.empty_dataframe(df):
+        if self.is_empty_table(df):
             raise PipelineError(f"File {file_path} không có dữ liệu.")
 
         return df
@@ -170,7 +170,7 @@ class DataLoader(Configurable):
         except (pd.errors.MergeError, ValueError) as e:
             raise DataValidationError(f"Không ghép được hai bảng theo cột '{on}': {e}") from e
         
-        if self.empty_dataframe(merged_df):
+        if self.is_empty_table(merged_df):
             raise PipelineError(f"Merge hai bảng theo cột '{on}' trả về bảng rỗng.")
         
         return merged_df
