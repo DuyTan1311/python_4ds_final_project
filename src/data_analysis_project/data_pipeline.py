@@ -89,9 +89,19 @@ class DataPipeline:
         # 4. AOVAnalyzer.input_cleaned_dataframe(df_clean)
         # 5. AOVAnalyzer.tong_hop(df_clean, "don"); AOVAnalyzer.tong_hop(df_clean, "don_nganh")
         # 6. AOVAnalyzer.tra_loi_cau_hoi(df_clean)
-        # 7. ve_bieu_do(AOVAnalyzer.order_table, figure_dir)
-        # 8. ve_bieu_do(AOVAnalyzer.order_category_table, figure_dir)
-        raise NotImplementedError
+        # 7. ve_bieu_do(AOVAnalyzer.order_table)
+        # 8. ve_bieu_do(AOVAnalyzer.order_category_table)
+        self._load_and_apply_config()
+        df_raw = self._data_loader.nap_du_lieu()
+        df_clean = self._data_preprocessor.lam_sach(df_raw)
+
+        self._aov_analyzer.input_cleaned_dataframe(df_clean)
+        self._aov_analyzer.tong_hop(df_clean, "don")
+        self._aov_analyzer.tong_hop(df_clean, "don_nganh")
+        self._aov_analyzer.tra_loi_cau_hoi(df_clean)
+
+        self._data_visualizer.ve_bieu_do(self._aov_analyzer.order_table)
+        self._data_visualizer.ve_bieu_do(self._aov_analyzer.order_category_table)
 
     def __repr__(self) -> str:
         """Trả về chuỗi mô tả pipeline: đã nạp cấu hình hay chưa và các class con đã được apply cấu hình chưa."""
