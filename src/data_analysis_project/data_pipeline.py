@@ -46,33 +46,40 @@ class DataPipeline:
     def _load_and_apply_config(self) -> None:
         """Gọi ConfigLoader.load_config, sau đó lặp qua _configurables:
         với mỗi class lấy các section nó cần bằng get_sections(CONFIG_SECTIONS) rồi gọi apply_config."""
-        raise NotImplementedError
+        self._config_loader.load_config()
+
+        for component in self._configurables:
+            config = self._config_loader.get_sections(component.CONFIG_SECTIONS)
+            component.apply_config(config)
 
     def run_load_phase(self) -> pd.DataFrame:
         """Giai đoạn nạp dữ liệu: gọi _load_and_apply_config, rồi gọi DataLoader.nap_du_lieu
         (không truyền đường dẫn, dùng raw_dir trong cấu hình) và trả về dataframe đã nạp."""
-        raise NotImplementedError
+        self._load_and_apply_config()
+        return self._data_loader.nap_du_lieu()
 
     def run_cleaning_phase(self) -> pd.DataFrame:
         """Giai đoạn làm sạch: gọi run_load_phase, đưa dataframe nhận được vào DataPreprocessor.lam_sach
         và trả về dataframe sạch."""
-        raise NotImplementedError
+        df_raw = self.run_load_phase()
+        return self._data_preprocessor.lam_sach(df_raw)
 
     def run_analyzing_phase(self) -> dict[str, float]:
         """Giai đoạn phân tích: gọi run_cleaning_phase, nạp dataframe sạch vào AOVAnalyzer,
         xuất hai bảng thống kê mô tả rồi trả về dict ngưỡng kích cầu theo ngành."""
-        # df_clean = run_cleaning_phase()
-        # AOVAnalyzer.input_cleaned_dataframe(df_clean)
-        # AOVAnalyzer.tong_hop(df_clean, "don"); 
-        # AOVAnalyzer.tong_hop(df_clean, "don_nganh")
-        # trả về AOVAnalyzer.tra_loi_cau_hoi(df_clean)
-        raise NotImplementedError
+        df_clean = self.run_cleaning_phase()
+        self._aov_analyzer.input_cleaned_dataframe(df_clean)
+        self._aov_analyzer.tong_hop(df_clean, "don")
+        self._aov_analyzer.tong_hop(df_clean, "don_nganh")
+        return self._aov_analyzer.tra_loi_cau_hoi(df_clean)
 
     def run_visualization_phase(self) -> None:
         """Giai đoạn trực quan hóa: gọi run_analyzing_phase, lấy order_table và order_category_table
         từ AOVAnalyzer rồi gọi DataVisualizer.ve_bieu_do hai lần, mỗi lần một bảng.
-        figure_dir mặc định None, khi đó ve_bieu_do dùng thư mục trong cấu hình."""
-        raise NotImplementedError
+        Biểu đồ được lưu vào thư mục figure_dir trong cấu hình."""
+        self.run_analyzing_phase()
+        self._data_visualizer.ve_bieu_do(self._aov_analyzer.order_table)
+        self._data_visualizer.ve_bieu_do(self._aov_analyzer.order_category_table)
 
     def run_pipeline(self) -> None:
         """Chạy toàn bộ pipeline, viết tường minh từng bước (không gọi lại các hàm run_*_phase) để dễ đọc luồng."""
