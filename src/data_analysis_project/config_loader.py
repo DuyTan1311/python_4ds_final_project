@@ -148,7 +148,5 @@ class Configurable(ABC):
     @staticmethod
     def is_empty_table(df: pd.DataFrame) -> bool:
         """hàm check xem bảng có rỗng hay không"""
-        if df.empty():
-            return True
-        return False
+        return df.empty
 
