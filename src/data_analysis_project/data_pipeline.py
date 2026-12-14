@@ -30,7 +30,18 @@ class DataPipeline:
     ) -> None:
         """Nhận năm component đã khởi tạo (chưa nạp cấu hình) từ chay.py, gán vào các thuộc tính
         và gom bốn class kế thừa Configurable vào _configurables."""
-        raise NotImplementedError
+        self._config_loader = config_loader
+        self._data_loader = data_loader
+        self._data_preprocessor = data_preprocessor
+        self._aov_analyzer = aov_analyzer
+        self._data_visualizer = data_visualizer
+
+        self._configurables = [
+            self._data_loader,
+            self._data_preprocessor,
+            self._aov_analyzer,
+            self._data_visualizer,
+        ]
 
     def _load_and_apply_config(self) -> None:
         """Gọi ConfigLoader.load_config, sau đó lặp qua _configurables:
@@ -77,4 +88,10 @@ class DataPipeline:
 
     def __repr__(self) -> str:
         """Trả về chuỗi mô tả pipeline: đã nạp cấu hình hay chưa và các class con đã được apply cấu hình chưa."""
-        raise NotImplementedError
+        return (
+            f"DataPipeline(ConfigLoader da nap cau hinh={self._config_loader.is_loaded}, "
+            f"DataLoader da ap dung cau hinh={self._data_loader.is_configured}, "
+            f"DataPreprocessor da ap dung cau hinh={self._data_preprocessor.is_configured}, "
+            f"AOVAnalyzer da ap dung cau hinh={self._aov_analyzer.is_configured}, "
+            f"DataVisualizer da ap dung cau hinh={self._data_visualizer.is_configured})"
+        )
