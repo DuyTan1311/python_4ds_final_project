@@ -4,7 +4,7 @@ from typing import Any
 import pandas as pd
 
 from .config_loader import Configurable
-from .exceptions import ConfigError
+from .exceptions import ConfigError, DataLoadError, DataValidationError
 
 
 class DataLoader(Configurable):
@@ -13,9 +13,12 @@ class DataLoader(Configurable):
     CONFIG_SECTIONS: tuple[str, ...] = ("data_loader", "paths")
     _last_shape: tuple[int, int] | None # cache lại số dòng và số cột của bảng vừa được xử lý
 
-    # -- thuộc tính nạp từ config
+    # thuộc tính nạp từ config
     _encoding: str # bảng mã khi đọc file csv, lấy từ section data_loader, được nạp vào bằng apply_config
     _paths: dict[str, Path] # các đường dẫn thư mục, được nạp vào bằng apply_config
+
+    # thuộc tính default để fallback nếu config rỗng
+    _default_encoding: str = "utf-8"
 
     def __init__(self) -> None:
         """Khởi tạo _last_shape về None,
@@ -32,7 +35,7 @@ class DataLoader(Configurable):
         self.check_key(["encoding"], config["data_loader"])
         self.check_key(["raw_dir"], config["paths"])
 
-        self._encoding = str(config["data_loader"]["encoding"])
+        self._encoding = config["data_loader"]["encoding"]
         self._paths = {"raw_dir": config["paths"]["raw_dir"]}
         self._is_configured = True
 
@@ -96,9 +99,9 @@ class DataLoader(Configurable):
         """hàm nhận vào đường dẫn thư mục raw/ và tên file csv để ghép đường dẫn, 
         check valid và trả về list đường dẫn trỏ đến file csv"""
         if not thu_muc.exists():
-            raise ConfigError(f"Folder {thu_muc} không tồn tại.")
+            raise DataLoadError(f"Folder {thu_muc} không tồn tại.")
         if not thu_muc.is_dir():
-            raise ConfigError(f"Đường dẫn {thu_muc} không phải là thư mục.")
+            raise DataLoadError(f"Đường dẫn {thu_muc} không phải là thư mục.")
 
         duong_dan_file = [thu_muc / file_name for file_name in file_names]
 
@@ -106,7 +109,7 @@ class DataLoader(Configurable):
         duong_dan_file = [thu_muc / file_name for file_name in file_names]
         file_thieu = [path.name for path in duong_dan_file if not path.is_file()]
         if file_thieu:
-            raise ConfigError(
+            raise DataLoadError(
                 f"Thiếu file trong thư mục {thu_muc}: {', '.join(file_thieu)}"
             )
         return duong_dan_file
@@ -119,23 +122,27 @@ class DataLoader(Configurable):
     ) -> pd.DataFrame:
         """hàm đọc một file csv và trả về dataframe"""
         if not file_path.exists():
-            raise ConfigError(f"Đường dẫn {file_path} không tồn tại.")
+            raise DataLoadError(f"Đường dẫn {file_path} không tồn tại.")
         if not file_path.is_file():
-            raise ConfigError(f"Không tìm thấy file {file_path}.")
+            raise DataLoadError(f"Không tìm thấy file {file_path}.")
 
         # quy định các key_columns sẽ được pandas đọc theo kiểu str để truyền vào tham số dtype của pd.read_csv
         dtype = {col: str for col in key_columns} if key_columns else None
 
+        encoding = self._encoding
+        if encoding in self.MISSING_VALUES:
+            encoding = self._default_encoding
+
         try:
-            df = pd.read_csv(file_path, encoding=self._encoding, dtype=dtype)
+            df = pd.read_csv(file_path, encoding=encoding, dtype=dtype)
         except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeDecodeError) as e:
-            raise ConfigError(f"Không đọc được file {file_path}: {e}") from e
+            raise DataLoadError(f"Không đọc được file {file_path}: {e}") from e
 
         # nếu key_columns không rỗng thì gộp các cột bị thiếu (nếu có) để raise lỗi chung 1 lần
         if key_columns:
             cot_thieu = [col for col in key_columns if col not in df.columns]
             if cot_thieu:
-                raise ConfigError(f"Thiếu cột {','.join(cot_thieu)} trong file {file_path}")
+                raise DataValidationError(f"Thiếu cột {','.join(cot_thieu)} trong file {file_path}")
 
         return df
 
@@ -151,14 +158,14 @@ class DataLoader(Configurable):
         """hàm hợp nhất 2 bảng, raise exception khi cột được ghép không tồn tại ở cả hai bảng"""
 
         if on not in first_df.columns:
-            raise ConfigError(f"Cột {on} không tồn tại ở bảng {first_df}")
+            raise DataValidationError(f"Cột {on} không tồn tại ở bảng {first_df}")
         if on not in second_df.columns:
-            raise ConfigError(f"Cột {on} không tồn tại ở bảng {second_df}")
+            raise DataValidationError(f"Cột {on} không tồn tại ở bảng {second_df}")
         
         try:
             merged_df = pd.merge(first_df, second_df, on=on, how=how, validate=validate)
         except (pd.errors.MergeError, ValueError) as e:
-            raise ConfigError(f"Không ghép được hai bảng theo cột '{on}': {e}") from e
+            raise DataValidationError(f"Không ghép được hai bảng theo cột '{on}': {e}") from e
         return merged_df
 
     def __repr__(self) -> str:

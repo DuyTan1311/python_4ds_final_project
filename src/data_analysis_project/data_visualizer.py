@@ -64,7 +64,7 @@ class DataVisualizer(Configurable):
         # đánh dấu _is_configured = True
         raise NotImplementedError
 
-    def ve_bieu_do(self, df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
+    def ve_bieu_do(self, df: pd.DataFrame, thu_muc_ra: str | Path = None) -> list[Path]:
         """API public bắt buộc của đồ án: nhận một trong hai bảng của AOVAnalyzer, nhận biết đó là bảng nào,
         vẽ toàn bộ biểu đồ của bảng đó, lưu png vào thu_muc_ra và trả về danh sách đường dẫn các file đã lưu."""
         # raise ConfigError nếu chưa apply_config
@@ -74,7 +74,7 @@ class DataVisualizer(Configurable):
 
     def _detect_table_type(self, df: pd.DataFrame) -> str:
         """Nhận biết df là bảng gì dựa vào cột: có _columns["col_net_aov"] thì trả TABLE_ORDER,
-        có _columns["spend"] thì trả TABLE_CATEGORY, không khớp loại nào thì raise PipelineError kèm danh sách cột đang có."""
+        có _columns["category_spend"] thì trả TABLE_CATEGORY, không khớp loại nào thì raise PipelineError kèm danh sách cột đang có."""
         raise NotImplementedError
 
     def _add_time_columns(self, df: pd.DataFrame) -> pd.DataFrame:
