@@ -313,3 +313,59 @@ def full_expected() -> dict[str, Any]:
         "months": {"2017-11", "2017-12"},
         "dropped_columns": {"seller_id", "freight_value", "product_weight_g"},
     }
+
+# ---------- Dữ liệu giả cho AOVAnalyzer ----------
+
+@pytest.fixture
+def analysis_config(tmp_path: Path) -> dict[str, dict[str, Any]]:
+    """Cấu hình đầy đủ cho AOVAnalyzer, giống kết quả của get_sections."""
+    return {
+        "analysis": {
+            "threshold_quantile": 0.75,
+            "col_order_id": "order_id",
+            "col_category": "product_category_name",
+            "col_time": "order_purchase_timestamp",
+            "col_price": "price",
+            "col_net_aov": "net_aov",
+            "col_spend": "category_spend",
+        },
+        "paths": {"table_dir": tmp_path / "bang"},
+    }
+
+
+@pytest.fixture
+def analysis_df() -> pd.DataFrame:
+    """Bảng sạch giả: 6 dòng, 4 đơn, 2 ngành, số nhỏ để tính nhẩm được.
+
+    Net AOV theo đơn:        o1=60, o2=40, o3=50, o4=60
+    Category spend:          (o1,A)=30, (o1,B)=30, (o2,A)=40, (o3,B)=50, (o4,A)=60
+    Ngưỡng 0.75 theo ngành:  A=50.0, B=45.0
+    """
+    return pd.DataFrame(
+        {
+            "order_id": ["o1", "o1", "o1", "o2", "o3", "o4"],
+            "product_category_name": ["A", "A", "B", "A", "B", "A"],
+            "order_purchase_timestamp": pd.to_datetime(
+                ["2017-11-01", "2017-11-01", "2017-11-01",
+                 "2017-11-02", "2017-12-01", "2017-12-02"]
+            ),
+            "price": [10.0, 20.0, 30.0, 40.0, 50.0, 60.0],
+        }
+    )
+
+
+@pytest.fixture
+def configured_analyzer(analysis_config):
+    """AOVAnalyzer đã apply_config, chưa nạp bảng sạch."""
+    from data_analysis_project.aov_analyzer import AOVAnalyzer
+
+    analyzer = AOVAnalyzer()
+    analyzer.apply_config(analysis_config)
+    return analyzer
+
+
+@pytest.fixture
+def loaded_analyzer(configured_analyzer, analysis_df):
+    """AOVAnalyzer đã apply_config và đã nạp bảng sạch, chưa có bảng cache nào."""
+    configured_analyzer.input_cleaned_dataframe(analysis_df)
+    return configured_analyzer
