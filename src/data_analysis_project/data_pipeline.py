@@ -57,13 +57,13 @@ class DataPipeline:
         # trả về AOVAnalyzer.tra_loi_cau_hoi(df_clean)
         raise NotImplementedError
 
-    def run_visualization_phase(self, figure_dir: str | Path | None = None) -> None:
+    def run_visualization_phase(self) -> None:
         """Giai đoạn trực quan hóa: gọi run_analyzing_phase, lấy order_table và order_category_table
         từ AOVAnalyzer rồi gọi DataVisualizer.ve_bieu_do hai lần, mỗi lần một bảng.
         figure_dir mặc định None, khi đó ve_bieu_do dùng thư mục trong cấu hình."""
         raise NotImplementedError
 
-    def run_pipeline(self, figure_dir: str | Path | None = None) -> None:
+    def run_pipeline(self) -> None:
         """Chạy toàn bộ pipeline, viết tường minh từng bước (không gọi lại các hàm run_*_phase) để dễ đọc luồng."""
         # 1. _load_and_apply_config()
         # 2. df_raw = DataLoader.nap_du_lieu()
