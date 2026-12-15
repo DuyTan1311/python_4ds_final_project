@@ -18,7 +18,7 @@ class DataPreprocessor(Configurable):
     # TODO: thêm thuộc tính này, cái này để đếm số dòng được xử lý theo từng loại ở lam_sach gần nhất
     # danh sách này có bốn khóa: "gia_tri_thieu", "ban_ghi_trung", "kieu_sai", "danh_muc_chuan_hoa"
     #_processed_counts: dict[str, int]
-
+    _processed_counts: dict[str, int]
     # -- thuộc tính nạp từ config
 
     # check export_interim chạy được hay không bằng đặc tính này
@@ -33,6 +33,7 @@ class DataPreprocessor(Configurable):
         self._config,self._raw,self._current=None,None,None
         self._step_log=[]
         # TODO: khởi tạo _processed_count thành dict rỗng
+        self._processed_count = {}
         self._is_configured = False
         self._save_interim = None
         self._paths = {}
@@ -55,7 +56,8 @@ class DataPreprocessor(Configurable):
     @property
     def raw_dataframe(self) -> pd.DataFrame | None:
         """thuộc tính read only, bên ngoài có thể gọi vào để xem dataframe raw nhưng không thể sửa"""
-        if self._raw is None: raise PipelineError # check nếu chưa có bảng thô thì cần làm sạch bằng lam_sach trước
+        if self._raw is None: 
+            raise PipelineError # check nếu chưa có bảng thô thì cần làm sạch bằng lam_sach trước
         return self._raw.copy()
 
     @property
@@ -68,12 +70,12 @@ class DataPreprocessor(Configurable):
         clean_data chỉ cần gọi hàm _run_step để có thể đi qua các bước làm sạch, 
         sau bước cuối cùng thì gọi _export_processed để lưu kết quả"""
         # lưu ý: không được dùng _raw để thao tác, ở bước đầu tiên của quy trình làm sạch, luôn phải copy thành một dataframe khác rồi lưu vào _current
-        self._raw=df.copy()
-        self._current=self.raw_dataframe
+        self._raw_df=df.copy()
+        self._current=self._raw_df
         self._step_log=[] # reset về rỗng khi bắt đầu làm sạch
 
         # TODO: reset _processed_counts về dict đủ bốn khóa với mỗi khóa có value bằng 0
-
+        
         steps=[
             ("_convert_datetime", self._convert_datetime),
             ("_handle_missing_values", self._handle_missing_values),
@@ -85,9 +87,12 @@ class DataPreprocessor(Configurable):
             ("_filter_months", self._filter_months),
             ("_filter_categories", self._filter_categories),
         ]
-        for name,function in steps: self._current=self._run_step(name,function,self._current)
+        for name,function in steps:
+            self._current=self._run_step(name,function,self._current)
         # TODO: thêm một dòng if check xem bảng sau làm sạch có rỗng không (bằng hàm is_empty_table trong Configurable),
         # nếu true thì là có rỗng và raise PipelineError
+        if is_empty_table(self._current):
+            raise PipelineError
         self._export_processed(self._current,"df.csv")
         return self._current.copy()
     
