@@ -163,10 +163,13 @@ class DataPreprocessor(Configurable):
         # cần chuyển sang tiếng Anh thông qua bảng product_category_nam_translation.csv ở thư mục external
         # TODO: đếm số dòng có tên ngành thực sự bị đổi sau khi dịch (vì sẽ có dòng không thể dịch được nên không tính dòng đó ),
         # ghi vào _processed_counts["danh_muc_chuan_hoa"] (ép kiểu sang int)
-        path=Path(self._paths["external_dir"])/"product_category_name_translation.csv"
-        categories=pd.read_csv(path,encoding="utf-8-sig")
-        dict_from_P_to_Eng=dict(zip(categories.iloc[:,0], categories.iloc[:,1]))
+        path = Path(self._paths["external_dir"])/"product_category_name_translation.csv"
+        categories = pd.read_csv(path,encoding="utf-8-sig")
+        dict_from_P_to_Eng = dict(zip(categories.iloc[:,0], categories.iloc[:,1]))
+        col_before_translating=df["product_category_name"].copy()
         df["product_category_name"]=df["product_category_name"].replace(dict_from_P_to_Eng)
+        col_TF_translated = df["product_category_name"]!=col_before_translating
+        self._processed_counts["danh_muc_chuan_hoa"] += int(col_TF_translated.sum())
         return df
         
 
