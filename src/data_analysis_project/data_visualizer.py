@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 from typing import Any, Callable
 
@@ -12,6 +13,7 @@ from matplotlib.figure import Figure
 from .config_loader import Configurable
 from .exceptions import ConfigError, PipelineError
 
+logger = logging.getLogger(__name__)
 
 class DataVisualizer(Configurable):
     """Vẽ các biểu đồ từ bảng kết quả của AOVAnalyzer và xuất thành file png vào thư mục chỉ định,
@@ -120,12 +122,14 @@ class DataVisualizer(Configurable):
         loai = self._detect_table_type(df)
         output_dir = self._paths["figure_dir"] if thu_muc_ra is None else Path(thu_muc_ra)
         saved_paths = []
+        logger.info("Vẽ biểu đồ cho bảng %s: %d dòng", loai, len(df))
 
         for file_name, plot_function in self._charts_by_table[loai]:
             fig = plot_function(df)
             file_path = self._save_figure(fig, file_name, output_dir)
             saved_paths.append(file_path)
 
+        logger.info("Vẽ xong bảng %s: %d biểu đồ trong %s", loai, len(saved_paths), output_dir)
         return saved_paths
 
     def _detect_table_type(self, df: pd.DataFrame) -> str:
@@ -170,6 +174,7 @@ class DataVisualizer(Configurable):
         finally:
             plt.close(fig)
 
+        logger.info("Đã lưu biểu đồ: %s", file_path.name)
         return file_path
 
     # biểu đồ của bảng theo đơn (TABLE_ORDER)
@@ -179,6 +184,9 @@ class DataVisualizer(Configurable):
         values = df[self._columns["col_net_aov"]]
         if log:
             values = values[values > 0]
+            so_dong_loai = len(df) - len(values)
+            if so_dong_loai:
+                logger.warning("Thang log: loại %d dòng, lý do: net_aov <= 0 hoặc bị thiếu", so_dong_loai)
 
         fig, ax = plt.subplots(figsize=self._figure_size, dpi=self._dpi)
         sns.histplot(
