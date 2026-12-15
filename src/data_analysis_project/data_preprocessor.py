@@ -32,8 +32,8 @@ class DataPreprocessor(Configurable):
         Cấu hình được đưa vào sau, qua apply_config do DataPipeline gọi."""
         self._config,self._raw,self._current=None,None,None
         self._step_log=[]
-        # TODO: khởi tạo _processed_count thành dict rỗng
-        self._processed_count = {}
+        # TODO: khởi tạo _processed_counts thành dict rỗng
+        self._processed_counts = {}
         self._is_configured = False
         self._save_interim = None
         self._paths = {}
@@ -70,12 +70,15 @@ class DataPreprocessor(Configurable):
         clean_data chỉ cần gọi hàm _run_step để có thể đi qua các bước làm sạch, 
         sau bước cuối cùng thì gọi _export_processed để lưu kết quả"""
         # lưu ý: không được dùng _raw để thao tác, ở bước đầu tiên của quy trình làm sạch, luôn phải copy thành một dataframe khác rồi lưu vào _current
-        self._raw_df=df.copy()
-        self._current=self._raw_df
+        self._raw = df.copy()                  # cất bảng gốc
+        self._current = self.raw_dataframe     # raw_dataframe trả về _raw.copy() → bảng KHÁC
         self._step_log=[] # reset về rỗng khi bắt đầu làm sạch
 
         # TODO: reset _processed_counts về dict đủ bốn khóa với mỗi khóa có value bằng 0
-        
+        self._processed_counts = {"gia_tri_thieu": 0,
+                                  "ban_ghi_trung": 0,
+                                  "kieu_sai": 0,
+                                  "danh_muc_chuan_hoa": 0}
         
         steps=[
             ("_convert_datetime", self._convert_datetime),
@@ -148,7 +151,7 @@ class DataPreprocessor(Configurable):
         # chú ý không đếm trùng, ghi vào _processed_counts["gia_tri_thieu"] (ép kiểu sang int)
         col_TF_gia_tri_thieu=df["product_category_name"].isna()
         df["product_category_name"] = df["product_category_name"].fillna("unknown")
-        self._processed_count["gia_tri_thieu"] += int(col_TF_gia_tri_thieu.sum()) # đếm ở đây
+        self._processed_counts["gia_tri_thieu"] += int(col_TF_gia_tri_thieu.sum()) # đếm ở đây
 
         df_dong_can_xu_ly = df[df["order_delivered_customer_date"].isna() & ~df["order_status"]=="delivered"]
         df = df.drop(df_dong_can_xu_ly.index) # giữ các dòng (không là NaN và df["order_status"]=="delivered") và các dòng có NaN
