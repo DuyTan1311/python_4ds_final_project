@@ -1,3 +1,4 @@
+import logging
 from typing import Any
 
 import pandas as pd
@@ -6,6 +7,7 @@ from pathlib import Path
 from .config_loader import Configurable
 from .exceptions import ConfigError, PipelineError
 
+logger = logging.getLogger(__name__)
 
 class AOVAnalyzer(Configurable):
     """Nhận dataframe đã làm sạch, tính Net AOV theo đơn, category spend theo (đơn, ngành)
@@ -58,6 +60,7 @@ class AOVAnalyzer(Configurable):
         raw_quantile = config["analysis"]["threshold_quantile"]
         if raw_quantile is None:  # yaml để trống thì dùng mặc định
             raw_quantile = self._default_threshold_quantile
+            logger.warning("threshold_quantile để trống, dùng mặc định %s", raw_quantile)
         try:
             threshold_quantile = float(raw_quantile)
         except (ValueError, TypeError) as e:
@@ -139,7 +142,8 @@ class AOVAnalyzer(Configurable):
         self._df = df_clean
         self._order_table = None
         self._order_category_table = None
-        self._thresholds = {}     
+        self._thresholds = {}
+        logger.info("Nạp dữ liệu đã làm sạch: %d dòng, %d cột", *df_clean.shape)    
 
     def calculate_net_aov(self) -> pd.Series:
         """Gom _df theo order_id, thêm cột net_aov (tổng price của đơn) vào bảng gom,
@@ -161,6 +165,7 @@ class AOVAnalyzer(Configurable):
             ).rename(columns={self._columns["col_price"]: self._columns["col_net_aov"]})
         )
         self._order_table = df_net_aov
+        logger.info("Gom theo đơn: vào %d dòng, ra %d đơn", len(self._df), len(df_net_aov))
         return (df_net_aov
                 .set_index(self._columns["col_order_id"])
                 [self._columns["col_net_aov"]])
@@ -184,6 +189,7 @@ class AOVAnalyzer(Configurable):
             ).rename(columns={self._columns["col_price"]: self._columns["col_spend"]})
         )
         self._order_category_table = df_category_spend
+        logger.info("Gom theo (đơn, ngành): vào %d dòng, ra %d dòng", len(self._df), len(df_category_spend))
         return (df_category_spend
                 .set_index([self._columns["col_order_id"], self._columns["col_category"]])
                 [self._columns["col_spend"]])
@@ -206,6 +212,7 @@ class AOVAnalyzer(Configurable):
             .quantile(self._threshold_quantile)
         )
         self._thresholds = thresholds.to_dict()
+        logger.info("Tính ngưỡng kích cầu (phân vị %s) cho %d ngành", self._threshold_quantile, len(self))
         return dict(self._thresholds)
 
     def _export_table(self, df: pd.DataFrame, file_name: str) -> None:
@@ -217,6 +224,7 @@ class AOVAnalyzer(Configurable):
         thu_muc = Path(self._paths["table_dir"])
         thu_muc.mkdir(parents=True, exist_ok=True)
         df.to_csv(thu_muc / file_name, index=True)
+        logger.info("Đã xuất bảng: %s (%d dòng)", thu_muc / file_name, len(df))
 
     @property
     def order_table(self) -> pd.DataFrame | None:
