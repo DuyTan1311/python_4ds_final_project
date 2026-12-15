@@ -1,11 +1,13 @@
 from pathlib import Path
 from typing import Any
+import logging
 
 import pandas as pd
 
 from .config_loader import Configurable
 from .exceptions import ConfigError, DataLoadError, DataValidationError
 
+logger = logging.getLogger(__name__)
 
 class DataLoader(Configurable):
     """Đọc các file csv thô trong thư mục raw/ và hợp nhất thành một DataFrame."""
@@ -79,6 +81,7 @@ class DataLoader(Configurable):
             on="product_id"
         )
         self._last_shape = merged_df.shape
+        logger.info("Nạp dữ liệu xong: %r", self)
         return merged_df
 
     @property
@@ -144,6 +147,7 @@ class DataLoader(Configurable):
             if cot_thieu:
                 raise DataValidationError(f"Thiếu cột {','.join(cot_thieu)} trong file {file_path}")
 
+        logger.info("Đọc %s: %d dòng, %d cột", file_path.name, *df.shape)
         return df
 
     def _merge_tables(
@@ -166,6 +170,21 @@ class DataLoader(Configurable):
             merged_df = pd.merge(first_df, second_df, on=on, how=how, validate=validate)
         except (pd.errors.MergeError, ValueError) as e:
             raise DataValidationError(f"Không ghép được hai bảng theo cột '{on}': {e}") from e
+        
+        logger.info(
+            "Ghép first_df + second_df theo %s (%s): vào %d và %d dòng, ra %d dòng",
+            on, how, len(first_df), len(second_df), len(merged_df),
+        )
+
+        # TODO: nhớ tìm hiểu xem phần code viết log này là sao
+        if how == "inner":
+            eliminate_first = int((~first_df[on].isin(second_df[on])).sum())
+            eliminate_second = int((~second_df[on].isin(first_df[on])).sum())
+            if eliminate_first:
+                logger.info("Loại %d dòng của first_df, lý do: %s không có trong second_df", eliminate_first, on)
+            if eliminate_second:
+                logger.info("Loại %d dòng của second_df, lý do: %s không có trong first_df", eliminate_second, on)
+        
         return merged_df
 
     def __repr__(self) -> str:
