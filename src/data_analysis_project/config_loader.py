@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
 from .exceptions import ConfigError
+import logging
 
 # Thư viện tự thêm dùng để đọc file yaml
 import yaml
@@ -14,6 +15,7 @@ PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent.parent
 DEFAULT_CONFIG_PATH: Path = PROJECT_ROOT / "cau_hinh.yaml"
 PATHS_SECTION: str = "paths"
 
+logger = logging.getLogger(__name__)
 
 class ConfigLoader:
     """Class phụ trách việc nạp config từ file yaml"""
@@ -49,12 +51,15 @@ class ConfigLoader:
         nếu không thì gọi hàm _read_yaml để load config và lưu cache, trả về dictionary"""
         # sau khi load config xong thì cần phải gọi _resolve_paths để ghép đường dẫn tương đối thành đường dẫn đúng
         if self.config is not None:
+            logger.debug("Dùng lại cấu hình đã cache")
             return self.config
-        
+
+        logger.info("Đọc file cấu hình: %s", self._config_path)
         config = self._read_yaml(self._config_path)
         self._resolve_paths(config[PATHS_SECTION], PROJECT_ROOT)
 
         self._config = config
+        logger.info("Nạp cấu hình xong, gồm các section: %s", ", ".join(map(str, config)))
         return config
 
     def get_section(self, name: str) -> dict[str, Any]:
@@ -90,7 +95,7 @@ class ConfigLoader:
             raise ConfigError(f"Đường dẫn không phải file: {path}")
 
         # list các key chính cần phải check:
-        section_list = ["paths", "data_loader", "preprocess", "visualizer"]
+        section_list = ["paths", "data_loader", "analysis", "preprocess", "visualizer"]
 
         try:
             with open(path, encoding="utf-8") as file:
