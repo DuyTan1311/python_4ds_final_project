@@ -76,6 +76,7 @@ class DataPreprocessor(Configurable):
 
         # TODO: reset _processed_counts về dict đủ bốn khóa với mỗi khóa có value bằng 0
         
+        
         steps=[
             ("_convert_datetime", self._convert_datetime),
             ("_handle_missing_values", self._handle_missing_values),
@@ -91,7 +92,7 @@ class DataPreprocessor(Configurable):
             self._current=self._run_step(name,function,self._current)
         # TODO: thêm một dòng if check xem bảng sau làm sạch có rỗng không (bằng hàm is_empty_table trong Configurable),
         # nếu true thì là có rỗng và raise PipelineError
-        if is_empty_table(self._current):
+        if Configurable.is_empty_table(self._current):
             raise PipelineError
         self._export_processed(self._current,"df.csv")
         return self._current.copy()
@@ -126,8 +127,17 @@ class DataPreprocessor(Configurable):
             # dựa trên olist_order_items_dataset.csv 
             "shipping_limit_date",
         ]
-        for col in cac_cot_ngay:
+        col_df_included=[col for col in cac_cot_ngay if col in df.columns]
+        df_TF_khong_rong=df[col_df_included].notna()
+        
+        for col in col_df_included:
             df[col]=pd.to_datetime(df[col], errors="coerce")
+            
+        df_TF_chua_NaT_after=df[col_df_included].isna()
+        df_TF_chua_NaT=df_TF_khong_rong & df_TF_chua_NaT_after
+        df_TF_theo_dong=df_TF_chua_NaT.any(axis=1)
+        self._processed_counts["kieu_sai"]+=int(df_TF_theo_dong.sum())# đếm ở đây
+        
         return df
 
     def _handle_missing_values(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -136,10 +146,12 @@ class DataPreprocessor(Configurable):
         # với giá trị NaN ở cột order_delivered_customer_data, chỉ lọc lấy các dòng có order_status là 'delivered', các dòng khác bỏ
         # TODO: đếm số dòng được xử lý vì có giá trị NaN (tức các dòng bị bỏ đi hoặc các dòng có gán nhãn unknown),
         # chú ý không đếm trùng, ghi vào _processed_counts["gia_tri_thieu"] (ép kiểu sang int)
-        df["product_category_name"]=df["product_category_name"].fillna("unknown")
-        has_NaN=df["order_delivered_customer_date"].isna()
-        is_delivered=df["order_status"]=="delivered"
-        df=df.drop(df[has_NaN & ~is_delivered].index) # giữ lại 'delivered' & NaN và các dòng k phải là NaN
+        col_TF_gia_tri_thieu=df["product_category_name"].isna()
+        df["product_category_name"] = df["product_category_name"].fillna("unknown")
+        self._processed_count["gia_tri_thieu"] += int(col_TF_gia_tri_thieu.sum()) # đếm ở đây
+
+        df_dong_can_xu_ly = df[df["order_delivered_customer_date"].isna() & ~df["order_status"]=="delivered"]
+        df = df.drop(df_dong_can_xu_ly.index) # giữ các dòng (không là NaN và df["order_status"]=="delivered") và các dòng có NaN
         return df
 
     def _normalize_categories(self, df: pd.DataFrame) -> pd.DataFrame:
