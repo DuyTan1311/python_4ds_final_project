@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 # chay.py nằm ở gốc dự án: parent là thư mục dự án, parent.parent là thư mục cha
-LOG_PATH: Path = Path(__file__).resolve().parent.parent / "nhat_ky.log"
+LOG_PATH: Path = Path(__file__).resolve().parent / "nhat_ky.log"
 
 logger = logging.getLogger(__name__)
 
