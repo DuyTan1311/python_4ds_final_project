@@ -104,16 +104,23 @@ class DataPreprocessor(Configurable):
         """API Public, nhận dataframe trước và sau làm sạch của lần lam_sach gần nhất,
         trả về số dòng được xử lý ở mỗi loại: gia_tri_thieu, ban_ghi_trung, kieu_sai, danh_muc_chuan_hoa."""
         # raise PipelineError nếu _processed_counts rỗng (chưa chạy lam_sach)
+        if not self._processed_counts:
+            raise PipelineError
         # raise PipelineError nếu len(truoc) != len(_raw) hoặc len(sau) != len(_current)
+        if len(truoc)!=len(self._raw) or len(self._current):
+            raise PipelineError
         # trả về bản copy của _processed_counts
-        raise NotImplementedError
+        return self._processed_counts.copy()
 
     def _drop_duplicates(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm loại bỏ các dòng trùng lặp hoàn toàn"""
         # chỉ xét các dòng trùng bằng df.duplicated()
+        df_row_duplicated = df.duplicated()
         # ghi số dòng trùng vào _processed_counts["ban_ghi_trung"] (nhớ ép kiểu sang int)
+        self._processed_counts["ban_ghi_trung"] += int(sum(df_row_duplicated))
         # trả về df đã bỏ các dòng trùng
-        raise NotImplementedError
+        df=df.drop(df[df_row_duplicated].index)
+        raise df.copy()
 
     def _convert_datetime(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm chuyển cột ngày giờ từ kiểu string sang datetime"""
@@ -130,6 +137,7 @@ class DataPreprocessor(Configurable):
             # dựa trên olist_order_items_dataset.csv 
             "shipping_limit_date",
         ]
+        
         col_df_included=[col for col in cac_cot_ngay if col in df.columns]
         df_TF_khong_rong=df[col_df_included].notna()
         
@@ -138,8 +146,8 @@ class DataPreprocessor(Configurable):
             
         df_TF_chua_NaT_after=df[col_df_included].isna()
         df_TF_chua_NaT=df_TF_khong_rong & df_TF_chua_NaT_after
-        df_TF_theo_dong=df_TF_chua_NaT.any(axis=1)
-        self._processed_counts["kieu_sai"]+=int(df_TF_theo_dong.sum())# đếm ở đây
+        cot_TF_theo_dong=df_TF_chua_NaT.any(axis=1)
+        self._processed_counts["kieu_sai"]+=int(cot_TF_theo_dong.sum())# đếm ở đây
         
         return df
 
@@ -150,9 +158,9 @@ class DataPreprocessor(Configurable):
         # TODO: đếm số dòng được xử lý vì có giá trị NaN (tức các dòng bị bỏ đi hoặc các dòng có gán nhãn unknown),
         # chú ý không đếm trùng, ghi vào _processed_counts["gia_tri_thieu"] (ép kiểu sang int)
         col_TF_gia_tri_thieu=df["product_category_name"].isna()
-        df["product_category_name"] = df["product_category_name"].fillna("unknown")
         self._processed_counts["gia_tri_thieu"] += int(col_TF_gia_tri_thieu.sum()) # đếm ở đây
-
+        
+        df["product_category_name"] = df["product_category_name"].fillna("unknown")
         df_dong_can_xu_ly = df[df["order_delivered_customer_date"].isna() & ~df["order_status"]=="delivered"]
         df = df.drop(df_dong_can_xu_ly.index) # giữ các dòng (không là NaN và df["order_status"]=="delivered") và các dòng có NaN
         return df
@@ -169,7 +177,7 @@ class DataPreprocessor(Configurable):
         col_before_translating=df["product_category_name"].copy()
         df["product_category_name"]=df["product_category_name"].replace(dict_from_P_to_Eng)
         col_TF_translated = df["product_category_name"]!=col_before_translating
-        self._processed_counts["danh_muc_chuan_hoa"] += int(col_TF_translated.sum())
+        self._processed_counts["danh_muc_chuan_hoa"] += int(col_TF_translated.sum()) # đếm ở đây
         return df
         
 
