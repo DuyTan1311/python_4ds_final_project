@@ -5,7 +5,7 @@ import logging
 import pandas as pd
 
 from .config_loader import Configurable
-from .exceptions import ConfigError, DataLoadError, DataValidationError
+from .exceptions import ConfigError, DataLoadError, DataValidationError, PipelineError
 
 logger = logging.getLogger(__name__)
 
@@ -146,6 +146,8 @@ class DataLoader(Configurable):
             cot_thieu = [col for col in key_columns if col not in df.columns]
             if cot_thieu:
                 raise DataValidationError(f"Thiếu cột {','.join(cot_thieu)} trong file {file_path}")
+        if self.is_empty_table(df):
+            raise PipelineError(f"File {file_path} không có dữ liệu.")
 
         logger.info("Đọc %s: %d dòng, %d cột", file_path.name, *df.shape)
         return df
@@ -170,6 +172,8 @@ class DataLoader(Configurable):
             merged_df = pd.merge(first_df, second_df, on=on, how=how, validate=validate)
         except (pd.errors.MergeError, ValueError) as e:
             raise DataValidationError(f"Không ghép được hai bảng theo cột '{on}': {e}") from e
+        if self.is_empty_table(merged_df):
+                    raise PipelineError(f"Merge hai bảng theo cột '{on}' trả về bảng rỗng.")
         
         logger.info(
             "Ghép first_df + second_df theo %s (%s): vào %d và %d dòng, ra %d dòng",

@@ -7,9 +7,6 @@ from .config_loader import Configurable
 from .exceptions import ConfigError, PipelineError
 
 
-# đường dẫn đến thư mục interim sẽ được cấu hình trong file cau_hinh.yaml và sẽ được nạp vào _config thông qua apply_config (do DataPipeline lấy từ ConfigLoader) nên khi viết code không cần quan tâm đến
-# trong file yaml cấu hình sẽ có flag save_interim, có thể set giá trị true/false để bật tắt ghi file csv, hàm _export_interim phải có điều kiện check flag này
-
 class DataPreprocessor(Configurable):
     """Class làm sạch dữ liệu thô: nhận một DataFrame, trả về một DataFrame đã sạch."""
 
@@ -18,6 +15,10 @@ class DataPreprocessor(Configurable):
     _current: pd.DataFrame | None # dataframe đang được xử lý
     _step_log: list[dict[str, Any]] # danh sách lưu log mỗi lần chạy một bước làm sạch
 
+    # TODO: thêm thuộc tính này, cái này để đếm số dòng được xử lý theo từng loại ở lam_sach gần nhất
+    # danh sách này có bốn khóa: "gia_tri_thieu", "ban_ghi_trung", "kieu_sai", "danh_muc_chuan_hoa"
+    #_processed_counts: dict[str, int]
+    _processed_counts: dict[str, int]
     # -- thuộc tính nạp từ config
 
     # check export_interim chạy được hay không bằng đặc tính này
@@ -31,40 +32,32 @@ class DataPreprocessor(Configurable):
         Cấu hình được đưa vào sau, qua apply_config do DataPipeline gọi."""
         self._config,self._raw,self._current=None,None,None
         self._step_log=[]
+        # TODO: khởi tạo _processed_counts thành dict rỗng
+        self._processed_counts = {}
         self._is_configured = False
         self._save_interim = None
         self._paths = {}
 
     def apply_config(self, config: dict[str, dict[str, Any]]) -> None: # nhằm apply cau_hinh.yaml
         """Nhận một dict chứa các section mà class cần và gán nó vào các thuộc tính cần thiết"""
-        # note: tham số config của hàm này là dictionary chứa các config đã phù hợp với class này
-        # check xem có đủ các key external_dir, interim_dir, processed_dir, save_interim hay không bằng hàm check_key của Configurable
-        # nếu đủ key (hàm check_key không raise exception) thì gán vào các thuộc tính nhận từ config tương ứng ở trên
-        # với external_dir, interim_dir, processed_dir là các config đường dẫn thì gộp vào trong _paths
-        # check trước các sections class cần, có trong config ở cau_hinh.yaml chưa, hiện tại cần:
-        # paths:
-        #     external_dir: data/external
-        #     interim_dir: data/interim
-        #     processed_dir: data/processed
-        # preprocess:
-        #     save_interim: true
         self.check_key(["preprocess", "paths"], config)
         self.check_key(["external_dir", "interim_dir", "processed_dir"], config["paths"])
         self.check_key(["save_interim"], config["preprocess"])
-        # nếu check_key hết và không raise, trả _save_interim về flag trong config["preprocess"]["save_interim"], xong lưu (hiện đang True):
+        
         self._save_interim=config["preprocess"]["save_interim"]
         self._paths={
             "external_dir": config["paths"]["external_dir"],
             "interim_dir": config["paths"]["interim_dir"],
             "processed_dir": config["paths"]["processed_dir"]
         }
-        # đánh dấu đã nạp:
+        
         self._is_configured=True
 
     @property
     def raw_dataframe(self) -> pd.DataFrame | None:
         """thuộc tính read only, bên ngoài có thể gọi vào để xem dataframe raw nhưng không thể sửa"""
-        if self._raw is None: raise PipelineError # check nếu chưa có bảng thô thì cần làm sạch bằng lam_sach trước
+        if self._raw is None: 
+            raise PipelineError # check nếu chưa có bảng thô thì cần làm sạch bằng lam_sach trước
         return self._raw.copy()
 
     @property
@@ -73,14 +66,22 @@ class DataPreprocessor(Configurable):
         return self._step_log.copy()
 
     def lam_sach(self, df: pd.DataFrame) -> pd.DataFrame:
-        """API public duy nhất, DataPipeline chỉ cần gọi hàm này để làm sạch toàn bộ dữ liệu thô, 
+        """API public, DataPipeline chỉ cần gọi hàm này để làm sạch toàn bộ dữ liệu thô, 
         clean_data chỉ cần gọi hàm _run_step để có thể đi qua các bước làm sạch, 
         sau bước cuối cùng thì gọi _export_processed để lưu kết quả"""
         # lưu ý: không được dùng _raw để thao tác, ở bước đầu tiên của quy trình làm sạch, luôn phải copy thành một dataframe khác rồi lưu vào _current
-        self._raw=df.copy()
-        self._current=self.raw_dataframe
+        self._raw = df.copy()                  # cất bảng gốc
+        self._current = self.raw_dataframe     # raw_dataframe trả về _raw.copy() → bảng KHÁC
         self._step_log=[] # reset về rỗng khi bắt đầu làm sạch
+
+        # TODO: reset _processed_counts về dict đủ bốn khóa với mỗi khóa có value bằng 0
+        self._processed_counts = {"gia_tri_thieu": 0,
+                                  "ban_ghi_trung": 0,
+                                  "kieu_sai": 0,
+                                  "danh_muc_chuan_hoa": 0}
+        
         steps=[
+            ("_drop_duplicates", self._drop_duplicates),
             ("_convert_datetime", self._convert_datetime),
             ("_handle_missing_values", self._handle_missing_values),
             ("_filter_order_status", self._filter_order_status),
@@ -91,12 +92,41 @@ class DataPreprocessor(Configurable):
             ("_filter_months", self._filter_months),
             ("_filter_categories", self._filter_categories),
         ]
-        for name,function in steps: self._current=self._run_step(name,function,self._current) 
+        for name,function in steps:
+            self._current=self._run_step(name,function,self._current)
+        # TODO: thêm một dòng if check xem bảng sau làm sạch có rỗng không (bằng hàm is_empty_table trong Configurable),
+        # nếu true thì là có rỗng và raise PipelineError
+        if Configurable.is_empty_table(self._current):
+            raise PipelineError
         self._export_processed(self._current,"df.csv")
         return self._current.copy()
+    
+    def thong_ke_lam_sach(self, truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
+        """API Public, nhận dataframe trước và sau làm sạch của lần lam_sach gần nhất,
+        trả về số dòng được xử lý ở mỗi loại: gia_tri_thieu, ban_ghi_trung, kieu_sai, danh_muc_chuan_hoa."""
+        # raise PipelineError nếu _processed_counts rỗng (chưa chạy lam_sach)
+        if not self._processed_counts:
+            raise PipelineError("DataPreprocessor chưa chạy làm sạch")
+        # raise PipelineError nếu len(truoc) != len(_raw) hoặc len(sau) != len(_current)
+        if len(truoc)!=len(self._raw) or len(self._current):
+            raise PipelineError("Số dòng của df raw và current không đồng nhất với df đưa vào thong_ke_lam_sach")
+        # trả về bản copy của _processed_counts
+        return self._processed_counts.copy()
+
+    def _drop_duplicates(self, df: pd.DataFrame) -> pd.DataFrame:
+        """hàm loại bỏ các dòng trùng lặp hoàn toàn"""
+        # chỉ xét các dòng trùng bằng df.duplicated()
+        df_row_duplicated = df.duplicated()
+        # ghi số dòng trùng vào _processed_counts["ban_ghi_trung"] (nhớ ép kiểu sang int)
+        self._processed_counts["ban_ghi_trung"] += int(sum(df_row_duplicated))
+        # trả về df đã bỏ các dòng trùng
+        df=df.drop(df[df_row_duplicated].index)
+        raise df.copy()
 
     def _convert_datetime(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm chuyển cột ngày giờ từ kiểu string sang datetime"""
+        # TODO: thêm phần đếm số dòng có ít nhất một ô của cột ngày không rỗng nhưng bị ép thành NaT sau khi chuyển datetime,
+        # ghi vào _processed_counts["kieu_sai"] (nhớ ép kiểu sang int)
         cac_cot_ngay=[
             # sau data_loader
             # dựa trên olist_orders_dataset.csv
@@ -108,27 +138,47 @@ class DataPreprocessor(Configurable):
             # dựa trên olist_order_items_dataset.csv 
             "shipping_limit_date",
         ]
-        for col in cac_cot_ngay:
+        
+        col_df_included=[col for col in cac_cot_ngay if col in df.columns]
+        df_TF_khong_rong=df[col_df_included].notna()
+        
+        for col in col_df_included:
             df[col]=pd.to_datetime(df[col], errors="coerce")
+            
+        df_TF_chua_NaT_after=df[col_df_included].isna()
+        df_TF_chua_NaT=df_TF_khong_rong & df_TF_chua_NaT_after
+        cot_TF_theo_dong=df_TF_chua_NaT.any(axis=1)
+        self._processed_counts["kieu_sai"]+=int(cot_TF_theo_dong.sum())# đếm ở đây
+        
         return df
 
     def _handle_missing_values(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm xử lý các giá trị NaN"""
         # với cột product_category_name, gán nhãn 'unknown' cho các giá trị NaN
         # với giá trị NaN ở cột order_delivered_customer_data, chỉ lọc lấy các dòng có order_status là 'delivered', các dòng khác bỏ
-        df["product_category_name"]=df["product_category_name"].fillna("unknown")
-        has_NaN=df["order_delivered_customer_date"].isna()
-        is_delivered=df["order_status"]=="delivered"
-        df=df.drop(df[has_NaN & ~is_delivered].index) # giữ lại 'delivered' & NaN và các dòng k phải là NaN
+        # TODO: đếm số dòng được xử lý vì có giá trị NaN (tức các dòng bị bỏ đi hoặc các dòng có gán nhãn unknown),
+        # chú ý không đếm trùng, ghi vào _processed_counts["gia_tri_thieu"] (ép kiểu sang int)
+        col_TF_gia_tri_thieu=df["product_category_name"].isna()
+        self._processed_counts["gia_tri_thieu"] += int(col_TF_gia_tri_thieu.sum()) # đếm ở đây
+        
+        df["product_category_name"] = df["product_category_name"].fillna("unknown")
+        df_dong_can_xu_ly = df[df["order_delivered_customer_date"].isna() & ~df["order_status"]=="delivered"]
+        df = df.drop(df_dong_can_xu_ly.index) # giữ các dòng (không là NaN và df["order_status"]=="delivered") và các dòng có NaN
         return df
 
     def _normalize_categories(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm chuẩn hóa tên các danh mục ngành hàng"""
-        # danh mục ngành hàng đang ở tiếng Bồ Đào Nha, cần chuyển sang tiếng Anh thông qua bảng product_category_nam_translation.csv ở thư mục external
-        path=Path(self._paths["external_dir"])/"product_category_name_translation.csv"
-        categories=pd.read_csv(path,encoding="utf-8-sig")
-        dict_from_P_to_Eng=dict(zip(categories.iloc[:,0], categories.iloc[:,1]))
+        # danh mục ngành hàng đang ở tiếng Bồ Đào Nha, 
+        # cần chuyển sang tiếng Anh thông qua bảng product_category_nam_translation.csv ở thư mục external
+        # TODO: đếm số dòng có tên ngành thực sự bị đổi sau khi dịch (vì sẽ có dòng không thể dịch được nên không tính dòng đó ),
+        # ghi vào _processed_counts["danh_muc_chuan_hoa"] (ép kiểu sang int)
+        path = Path(self._paths["external_dir"])/"product_category_name_translation.csv"
+        categories = pd.read_csv(path,encoding="utf-8-sig")
+        dict_from_P_to_Eng = dict(zip(categories.iloc[:,0], categories.iloc[:,1]))
+        col_before_translating=df["product_category_name"].copy()
         df["product_category_name"]=df["product_category_name"].replace(dict_from_P_to_Eng)
+        col_TF_translated = df["product_category_name"]!=col_before_translating
+        self._processed_counts["danh_muc_chuan_hoa"] += int(col_TF_translated.sum()) # đếm ở đây
         return df
         
 
