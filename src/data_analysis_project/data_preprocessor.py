@@ -81,6 +81,7 @@ class DataPreprocessor(Configurable):
                                   "danh_muc_chuan_hoa": 0}
         
         steps=[
+            ("_drop_duplicates", self._drop_duplicates),
             ("_convert_datetime", self._convert_datetime),
             ("_handle_missing_values", self._handle_missing_values),
             ("_filter_order_status", self._filter_order_status),
@@ -105,10 +106,10 @@ class DataPreprocessor(Configurable):
         trả về số dòng được xử lý ở mỗi loại: gia_tri_thieu, ban_ghi_trung, kieu_sai, danh_muc_chuan_hoa."""
         # raise PipelineError nếu _processed_counts rỗng (chưa chạy lam_sach)
         if not self._processed_counts:
-            raise PipelineError
+            raise PipelineError("DataPreprocessor chưa chạy làm sạch")
         # raise PipelineError nếu len(truoc) != len(_raw) hoặc len(sau) != len(_current)
         if len(truoc)!=len(self._raw) or len(self._current):
-            raise PipelineError
+            raise PipelineError("Số dòng của df raw và current không đồng nhất với df đưa vào thong_ke_lam_sach")
         # trả về bản copy của _processed_counts
         return self._processed_counts.copy()
 
