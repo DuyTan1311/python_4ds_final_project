@@ -11,6 +11,10 @@ class DataPreprocessor(Configurable):
     """Class làm sạch dữ liệu thô: nhận một DataFrame, trả về một DataFrame đã sạch."""
 
     CONFIG_SECTIONS: tuple[str, ...] = ("preprocess", "paths")
+    REQUIRED_NON_EMPTY_COLUMNS: tuple[str, ...] = (
+        "order_id", "price", "order_purchase_timestamp", "order_status",
+    ) # các cột không được phép toàn giá trị NaN, cái này sẽ bỏ vào yaml sau
+
     _raw: pd.DataFrame | None # dataframe raw
     _current: pd.DataFrame | None # dataframe đang được xử lý
     _step_log: list[dict[str, Any]] # danh sách lưu log mỗi lần chạy một bước làm sạch
@@ -33,7 +37,10 @@ class DataPreprocessor(Configurable):
         self._config,self._raw,self._current=None,None,None
         self._step_log=[]
         # TODO: khởi tạo _processed_counts thành dict rỗng
-        self._processed_counts = {}
+        self._processed_counts = {"gia_tri_thieu": 0,
+                                  "ban_ghi_trung": 0,
+                                  "kieu_sai": 0,
+                                  "danh_muc_chuan_hoa": 0}
         self._is_configured = False
         self._save_interim = None
         self._paths = {}
@@ -80,6 +87,8 @@ class DataPreprocessor(Configurable):
                                   "kieu_sai": 0,
                                   "danh_muc_chuan_hoa": 0}
         
+        self._check_required_columns(df) # check xem các cột quan trọng có toàn NaN không trước khi làm sạch
+
         steps=[
             ("_drop_duplicates", self._drop_duplicates),
             ("_convert_datetime", self._convert_datetime),
@@ -97,7 +106,8 @@ class DataPreprocessor(Configurable):
         # TODO: thêm một dòng if check xem bảng sau làm sạch có rỗng không (bằng hàm is_empty_table trong Configurable),
         # nếu true thì là có rỗng và raise PipelineError
         if Configurable.is_empty_table(self._current):
-            raise PipelineError
+            raise PipelineError("Bảng rỗng sau khi làm sạch")
+        
         self._export_processed(self._current,"df.csv")
         return self._current.copy()
     
@@ -108,11 +118,24 @@ class DataPreprocessor(Configurable):
         if not self._processed_counts:
             raise PipelineError("DataPreprocessor chưa chạy làm sạch")
         # raise PipelineError nếu len(truoc) != len(_raw) hoặc len(sau) != len(_current)
-        if len(truoc)!=len(self._raw) or len(self._current):
+        if len(truoc)!=len(self._raw) or len(sau)!=len(self._current):
             raise PipelineError("Số dòng của df raw và current không đồng nhất với df đưa vào thong_ke_lam_sach")
         # trả về bản copy của _processed_counts
         return self._processed_counts.copy()
 
+    def _check_required_columns(self, df: pd.DataFrame) -> None:
+        """Raise PipelineError nếu có cột bắt buộc nào toàn giá trị thiếu (NaN)."""
+        if df.empty:
+            return  # bảng rỗng đã có kiểm tra riêng, tránh báo nhầm "toàn NaN"
+        all_nan_columns = [
+            column for column in self.REQUIRED_NON_EMPTY_COLUMNS
+            if df[column].isna().all()
+        ]
+        if all_nan_columns:
+            raise PipelineError(
+                f"Các cột bắt buộc toàn giá trị thiếu: {', '.join(all_nan_columns)}"
+            )
+    
     def _drop_duplicates(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm loại bỏ các dòng trùng lặp hoàn toàn"""
         # chỉ xét các dòng trùng bằng df.duplicated()
@@ -121,7 +144,7 @@ class DataPreprocessor(Configurable):
         self._processed_counts["ban_ghi_trung"] += int(sum(df_row_duplicated))
         # trả về df đã bỏ các dòng trùng
         df=df.drop(df[df_row_duplicated].index)
-        raise df.copy()
+        return df.copy()
 
     def _convert_datetime(self, df: pd.DataFrame) -> pd.DataFrame:
         """hàm chuyển cột ngày giờ từ kiểu string sang datetime"""
@@ -158,12 +181,12 @@ class DataPreprocessor(Configurable):
         # với giá trị NaN ở cột order_delivered_customer_data, chỉ lọc lấy các dòng có order_status là 'delivered', các dòng khác bỏ
         # TODO: đếm số dòng được xử lý vì có giá trị NaN (tức các dòng bị bỏ đi hoặc các dòng có gán nhãn unknown),
         # chú ý không đếm trùng, ghi vào _processed_counts["gia_tri_thieu"] (ép kiểu sang int)
-        col_TF_gia_tri_thieu=df["product_category_name"].isna()
-        self._processed_counts["gia_tri_thieu"] += int(col_TF_gia_tri_thieu.sum()) # đếm ở đây
+        col_TF_gia_tri_thieu=df["product_category_name"].isna()  # phải lấy trước khi fillna
+        col_TF_bi_xoa=df["order_delivered_customer_date"].isna() & ~(df["order_status"]=="delivered")  # [SỬA] tính trước, dùng cho cả đếm lẫn xóa
+        self._processed_counts["gia_tri_thieu"] += int((col_TF_gia_tri_thieu | col_TF_bi_xoa).sum())  # [SỬA] hợp hai điều kiện, không đếm trùng
         
         df["product_category_name"] = df["product_category_name"].fillna("unknown")
-        df_dong_can_xu_ly = df[df["order_delivered_customer_date"].isna() & ~df["order_status"]=="delivered"]
-        df = df.drop(df_dong_can_xu_ly.index) # giữ các dòng (không là NaN và df["order_status"]=="delivered") và các dòng có NaN
+        df = df.drop(df[col_TF_bi_xoa].index)  # [SỬA] dùng mặt nạ đã tính ở trên
         return df
 
     def _normalize_categories(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -305,5 +328,5 @@ class DataPreprocessor(Configurable):
         return {
             "so_dong": len(df),
             "so_cot": len(df.columns),
-            "so_o_thieu": tong_thieu
+            "so_o_thieu": int(tong_thieu)
         }

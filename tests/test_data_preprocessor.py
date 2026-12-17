@@ -302,7 +302,7 @@ def test_lam_sach(configured_preprocessor, preprocess_config, full_raw_df, full_
     # file xuất ra
     interim_files = list(preprocess_config["paths"]["interim_dir"].glob("*.csv"))
     processed_files = list(preprocess_config["paths"]["processed_dir"].glob("*.csv"))
-    assert len(configured_preprocessor.step_log) == 9
-    assert len(interim_files) == 9
+    assert len(configured_preprocessor.step_log) == 10
+    assert len(interim_files) == 10
     assert len(processed_files) == 1
     assert len(pd.read_csv(processed_files[0])) == len(result)
