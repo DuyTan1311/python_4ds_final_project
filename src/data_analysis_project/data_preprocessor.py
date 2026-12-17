@@ -1,11 +1,13 @@
 from pathlib import Path
 from typing import Any, Callable
+import logging
 
 import pandas as pd
 
 from .config_loader import Configurable
 from .exceptions import ConfigError, PipelineError
 
+logger = logging.getLogger(__name__)
 
 class DataPreprocessor(Configurable):
     """Class làm sạch dữ liệu thô: nhận một DataFrame, trả về một DataFrame đã sạch."""
@@ -86,7 +88,7 @@ class DataPreprocessor(Configurable):
                                   "ban_ghi_trung": 0,
                                   "kieu_sai": 0,
                                   "danh_muc_chuan_hoa": 0}
-        
+        logger.info("Bắt đầu làm sạch: %d dòng, %d cột", *df.shape)
         self._check_required_columns(df) # check xem các cột quan trọng có toàn NaN không trước khi làm sạch
 
         steps=[
@@ -107,6 +109,13 @@ class DataPreprocessor(Configurable):
         # nếu true thì là có rỗng và raise PipelineError
         if Configurable.is_empty_table(self._current):
             raise PipelineError("Bảng rỗng sau khi làm sạch")
+
+        logger.info(
+            "Làm sạch xong: vào %d dòng, ra %d dòng, bị loại %d dòng",
+            self._step_log[0]["before"]["so_dong"],
+            self._step_log[-1]["after"]["so_dong"],
+            self._step_log[0]["before"]["so_dong"] - self._step_log[-1]["after"]["so_dong"],
+        )
         
         self._export_processed(self._current,"df.csv")
         return self._current.copy()
