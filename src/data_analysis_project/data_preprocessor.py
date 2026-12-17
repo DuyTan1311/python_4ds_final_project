@@ -111,10 +111,9 @@ class DataPreprocessor(Configurable):
             raise PipelineError("Bảng rỗng sau khi làm sạch")
 
         logger.info(
-            "Làm sạch xong: vào %d dòng, ra %d dòng, bị loại %d dòng",
+            "Làm sạch xong: vào %d dòng, ra %d dòng",
             self._step_log[0]["before"]["so_dong"],
             self._step_log[-1]["after"]["so_dong"],
-            self._step_log[0]["before"]["so_dong"] - self._step_log[-1]["after"]["so_dong"],
         )
         
         self._export_processed(self._current,"df.csv")
@@ -301,6 +300,9 @@ class DataPreprocessor(Configurable):
             "before": describe_before_step, 
             "after": describe_after_step
         })
+        buoc = self._step_log[-1]
+        logger.info("Bước %s: vào %d dòng, ra %d dòng",
+                    buoc["step"], buoc["before"]["so_dong"], buoc["after"]["so_dong"])
         self._export_interim(after_step, f"{len(self._step_log):02d}_{name.lstrip('_')}.csv")
         return after_step
     
@@ -327,6 +329,7 @@ class DataPreprocessor(Configurable):
         path=Path(self._paths["processed_dir"])
         path.mkdir(parents=True, exist_ok=True)
         df.to_csv(path/file_name, index=False)
+        logger.info("Đã lưu bảng đã làm sạch: %s (%d dòng)", path/file_name, len(df))
 
     @staticmethod
     def describe(df: pd.DataFrame) -> dict[str, int]:
