@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any
 from .exceptions import ConfigError
 import logging
+import copy
 
 # Thư viện tự thêm dùng để đọc file yaml
 import yaml
@@ -36,7 +37,7 @@ class ConfigLoader:
     @property
     def config(self) -> dict[str, Any]:
         """trả về một dictionary chứa toàn bộ dữ liệu load từ config (trả về _config), chỉ đọc, không được sửa"""
-        return self._config
+        return copy.deepcopy(self._config)
 
     @property
     def is_loaded(self) -> bool:
