@@ -7,6 +7,7 @@ import matplotlib
 matplotlib.use("Agg")  # backend chỉ ghi file, không mở cửa sổ; đặt trước khi import pyplot
 import matplotlib.pyplot as plt
 import pandas as pd
+import numpy as np
 import seaborn as sns
 from matplotlib.figure import Figure
 
@@ -65,19 +66,18 @@ class DataVisualizer(Configurable):
 
         self._charts_by_table = {
             self.TABLE_ORDER: [
-                ("net_aov_phan_bo", lambda df: self._plot_net_aov_distribution(df, log=False)),
-                ("net_aov_phan_bo_log", lambda df: self._plot_net_aov_distribution(df, log=True)),
-                ("net_aov_ecdf", self._plot_net_aov_ecdf),
-                ("net_aov_violin_thang", self._plot_monthly_violin),
+                ("net_aov_phan_bo_log", self._plot_net_aov_distribution_log),
+                ("net_aov_ecdf", self._plot_net_aov_ecdf_log),
+                ("net_aov_violin_thang", self._plot_monthly_violin_log),
                 ("heatmap_so_don_thu_gio", lambda df: self._plot_weekday_hour_heatmap(df, aggfunc="count")),
                 ("heatmap_trung_vi_thu_gio", lambda df: self._plot_weekday_hour_heatmap(df, aggfunc="median")),
-                ("net_aov_hist_thang", self._plot_monthly_hist),
+                ("net_aov_hist_thang", self._plot_monthly_hist_log),
                 ("doanh_thu_thang", self._plot_monthly_revenue),
             ],
             self.TABLE_CATEGORY: [
-                ("top_nganh_boxplot", self._plot_top_category_boxplot),
-                ("category_spend_ecdf_3_nganh", self._plot_category_ecdf),
-                ("category_spend_hist_nganh", self._plot_category_hist),
+                ("top_nganh_boxplot", self._plot_top_category_boxplot_log),
+                ("category_spend_ecdf_3_nganh", self._plot_category_ecdf_log),
+                ("category_spend_hist_nganh", self._plot_category_hist_log),
             ],
         }
 
@@ -179,36 +179,37 @@ class DataVisualizer(Configurable):
 
     # biểu đồ của bảng theo đơn (TABLE_ORDER)
 
-    def _plot_net_aov_distribution(self, df: pd.DataFrame, log: bool) -> Figure:
-        """Phân bố Net AOV toàn sàn bằng histogram; log=True thì dùng thang log."""
+    def _plot_net_aov_distribution_log(self, df: pd.DataFrame) -> Figure:
+        """Phân bố Net AOV toàn sàn bằng histogram"""
         values = df[self._columns["col_net_aov"]]
-        if log:
-            values = values[values > 0]
-            so_dong_loai = len(df) - len(values)
-            if so_dong_loai:
-                logger.warning("Thang log: loại %d dòng, lý do: net_aov <= 0 hoặc bị thiếu", so_dong_loai)
+
+        values = values[values > 0]
+        so_dong_loai = len(df) - len(values)
+        if so_dong_loai:
+            logger.warning("Thang log: loại %d dòng, lý do: net_aov <= 0 hoặc bị thiếu", so_dong_loai)
 
         fig, ax = plt.subplots(figsize=self._figure_size, dpi=self._dpi)
         sns.histplot(
             x=values,
             bins=self._hist_bins,
-            log_scale=log,
+            log_scale=True,
             color=self._palette[0] if self._palette else None,
             ax=ax,
         )
-        ax.set_title("Phân bố Net AOV toàn sàn" + (" — thang log" if log else ""))
-        ax.set_xlabel("Net AOV (BRL)" + (" — thang log" if log else ""))
+        ax.set_title("Phân bố Net AOV toàn sàn — thang log")
+        ax.set_xlabel("Net AOV (BRL) — thang log")
         ax.set_ylabel("Số đơn hàng")
         fig.tight_layout()
         return fig
 
-    def _plot_net_aov_ecdf(self, df: pd.DataFrame) -> Figure:
+    def _plot_net_aov_ecdf_log(self, df: pd.DataFrame) -> Figure:
         """ECDF của Net AOV toàn sàn."""
         values = df[self._columns["col_net_aov"]]
 
         fig, ax = plt.subplots(figsize=self._figure_size, dpi=self._dpi)
         sns.ecdfplot(
             x=values,
+            log_scale=True,
             color=self._palette[0] if self._palette else None,
             ax=ax,
         )
@@ -220,7 +221,7 @@ class DataVisualizer(Configurable):
         fig.tight_layout()
         return fig
 
-    def _plot_monthly_violin(self, df: pd.DataFrame) -> Figure:
+    def _plot_monthly_violin_log(self, df: pd.DataFrame) -> Figure:
         """Violin Net AOV của từng tháng trên cùng một hình."""
         data = self._add_time_columns(df)
         value_column = self._columns["col_net_aov"]
@@ -237,6 +238,7 @@ class DataVisualizer(Configurable):
             order=month_labels,
             inner="quart",
             cut=0,
+            log_scale=True,
             color=self._palette[0] if self._palette else None,
             ax=ax,
         )
@@ -288,7 +290,7 @@ class DataVisualizer(Configurable):
         fig.tight_layout()
         return fig
 
-    def _plot_monthly_hist(self, df: pd.DataFrame) -> Figure:
+    def _plot_monthly_hist_log(self, df: pd.DataFrame) -> Figure:
         """Histogram phân bố Net AOV theo từng tháng (mỗi tháng một ô con)."""
         data = self._add_time_columns(df)
         value_column = self._columns["col_net_aov"]
@@ -308,7 +310,7 @@ class DataVisualizer(Configurable):
         axes_list = list(axes.flat)
         minimum = data[value_column].min()
         maximum = data[value_column].max()
-        binrange = (minimum, maximum) if minimum < maximum else None
+        binrange = (np.log10(minimum), np.log10(maximum)) if minimum < maximum else None
 
         for ax, month in zip(axes_list, months):
             values = data.loc[data["month"] == month, value_column]
@@ -316,6 +318,7 @@ class DataVisualizer(Configurable):
                 x=values,
                 bins=self._hist_bins,
                 binrange=binrange,
+                log_scale=True,
                 color=self._palette[0] if self._palette else None,
                 ax=ax,
             )
@@ -354,7 +357,7 @@ class DataVisualizer(Configurable):
 
     # biểu đồ của bảng theo (đơn, ngành) (TABLE_CATEGORY)
 
-    def _plot_top_category_boxplot(self, df: pd.DataFrame) -> Figure:
+    def _plot_top_category_boxplot_log(self, df: pd.DataFrame) -> Figure:
         """Boxplot category spend của _top_n_categories ngành có tổng chi tiêu cao nhất."""
         category_column = self._columns["col_category"]
         spend_column = self._columns["col_spend"]
@@ -378,6 +381,7 @@ class DataVisualizer(Configurable):
             x=spend_column,
             y=category_column,
             order=top_categories,
+            log_scale=True,
             color=self._palette[0] if self._palette else None,
             ax=ax,
         )
@@ -387,7 +391,7 @@ class DataVisualizer(Configurable):
         fig.tight_layout()
         return fig
 
-    def _plot_category_ecdf(self, df: pd.DataFrame) -> Figure:
+    def _plot_category_ecdf_log(self, df: pd.DataFrame) -> Figure:
         """ECDF category spend của 3 ngành đại diện cho nhóm nhiều đơn, số đơn trung bình và ít đơn."""
         # chọn 3 ngành bằng _pick_three_categories
 
@@ -401,7 +405,7 @@ class DataVisualizer(Configurable):
         for index, category in enumerate(categories):
             values = data.loc[data[category_column] == category, spend_column]
             color = self._palette[index % len(self._palette)] if self._palette else None
-            sns.ecdfplot(x=values, label=category, color=color, ax=ax)
+            sns.ecdfplot(x=values, log_scale=True, label=category, color=color, ax=ax)
 
         ax.set_title("ECDF chi tiêu của các ngành nhiều đơn, trung bình và ít đơn")
         ax.set_xlabel("Category spend (BRL)")
@@ -412,7 +416,7 @@ class DataVisualizer(Configurable):
         fig.tight_layout()
         return fig
 
-    def _plot_category_hist(self, df: pd.DataFrame) -> Figure:
+    def _plot_category_hist_log(self, df: pd.DataFrame) -> Figure:
         """Histogram phân bố category spend theo ngành (mỗi ngành một ô con, lấy _top_n_categories ngành chi tiêu cao nhất)."""
 
         category_column = self._columns["col_category"]
@@ -442,7 +446,7 @@ class DataVisualizer(Configurable):
         axes_list = list(axes.flat)
         minimum = data[spend_column].min()
         maximum = data[spend_column].max()
-        binrange = (minimum, maximum) if minimum < maximum else None
+        binrange = (np.log10(minimum), np.log10(maximum)) if minimum < maximum else None
 
         for ax, category in zip(axes_list, top_categories):
             values = data.loc[data[category_column] == category, spend_column]
@@ -450,6 +454,7 @@ class DataVisualizer(Configurable):
                 x=values,
                 bins=self._hist_bins,
                 binrange=binrange,
+                log_scale=True,
                 color=self._palette[0] if self._palette else None,
                 ax=ax,
             )
