@@ -254,7 +254,7 @@ class DataPreprocessor(Configurable):
         df=df.copy() # đè lên
         nganh = df["product_category_name"]
         so_don = df.groupby("product_category_name")["order_id"].nunique()   # số đơn mỗi ngành
-        gop = nganh.isin(so_don[so_don < 30].index) | (nganh == "unknown")
+        gop = nganh.isin(so_don[so_don < 200].index) | (nganh == "unknown")
         df.loc[gop, "product_category_name"]="other_categories"
         return df
 
