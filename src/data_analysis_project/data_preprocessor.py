@@ -21,13 +21,11 @@ class DataPreprocessor(Configurable):
     _current: pd.DataFrame | None # dataframe đang được xử lý
     _step_log: list[dict[str, Any]] # danh sách lưu log mỗi lần chạy một bước làm sạch
 
-    # TODO: thêm thuộc tính này, cái này để đếm số dòng được xử lý theo từng loại ở lam_sach gần nhất
     # danh sách này có bốn khóa: "gia_tri_thieu", "ban_ghi_trung", "kieu_sai", "danh_muc_chuan_hoa"
     #_processed_counts: dict[str, int]
     _processed_counts: dict[str, int]
-    # -- thuộc tính nạp từ config
-
-    # check export_interim chạy được hay không bằng đặc tính này
+    
+    # thuộc tính nạp từ config
     _save_interim: bool | None # flag bật/tắt ghi file csv trung gian, được nạp vào bằng apply_config
     _default_save_interim: bool = False
     
@@ -79,8 +77,8 @@ class DataPreprocessor(Configurable):
         clean_data chỉ cần gọi hàm _run_step để có thể đi qua các bước làm sạch, 
         sau bước cuối cùng thì gọi _export_processed để lưu kết quả"""
         # lưu ý: không được dùng _raw để thao tác, ở bước đầu tiên của quy trình làm sạch, luôn phải copy thành một dataframe khác rồi lưu vào _current
-        self._raw = df.copy()                  # cất bảng gốc
-        self._current = self.raw_dataframe     # raw_dataframe trả về _raw.copy() → bảng KHÁC
+        self._raw = df.copy()
+        self._current = self.raw_dataframe
         self._step_log=[] # reset về rỗng khi bắt đầu làm sạch
 
         # TODO: reset _processed_counts về dict đủ bốn khóa với mỗi khóa có value bằng 0
@@ -159,7 +157,6 @@ class DataPreprocessor(Configurable):
         # TODO: thêm phần đếm số dòng có ít nhất một ô của cột ngày không rỗng nhưng bị ép thành NaT sau khi chuyển datetime,
         # ghi vào _processed_counts["kieu_sai"] (nhớ ép kiểu sang int)
         cac_cot_ngay=[
-            # sau data_loader
             # dựa trên olist_orders_dataset.csv
             "order_purchase_timestamp",
             "order_approved_at",
@@ -190,11 +187,11 @@ class DataPreprocessor(Configurable):
         # TODO: đếm số dòng được xử lý vì có giá trị NaN (tức các dòng bị bỏ đi hoặc các dòng có gán nhãn unknown),
         # chú ý không đếm trùng, ghi vào _processed_counts["gia_tri_thieu"] (ép kiểu sang int)
         col_TF_gia_tri_thieu=df["product_category_name"].isna()  # phải lấy trước khi fillna
-        col_TF_bi_xoa=df["order_delivered_customer_date"].isna() & ~(df["order_status"]=="delivered")  # [SỬA] tính trước, dùng cho cả đếm lẫn xóa
-        self._processed_counts["gia_tri_thieu"] += int((col_TF_gia_tri_thieu | col_TF_bi_xoa).sum())  # [SỬA] hợp hai điều kiện, không đếm trùng
+        col_TF_bi_xoa=df["order_delivered_customer_date"].isna() & ~(df["order_status"]=="delivered")
+        self._processed_counts["gia_tri_thieu"] += int((col_TF_gia_tri_thieu | col_TF_bi_xoa).sum())
         
         df["product_category_name"] = df["product_category_name"].fillna("unknown")
-        df = df.drop(df[col_TF_bi_xoa].index)  # [SỬA] dùng mặt nạ đã tính ở trên
+        df = df.drop(df[col_TF_bi_xoa].index)
         return df
 
     def _normalize_categories(self, df: pd.DataFrame) -> pd.DataFrame:

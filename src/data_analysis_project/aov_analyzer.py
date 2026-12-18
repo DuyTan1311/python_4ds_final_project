@@ -101,7 +101,6 @@ class AOVAnalyzer(Configurable):
                 f"Tham số theo '{theo}' không hợp lệ, chỉ nhận: {', '.join(self.VALID_AGG_VALUE)}"
             )
 
-        # luôn có cột ngưỡng trong bảng mô tả; dùng set để không trùng khi yaml đặt 0.25 hoặc 0.5
         percentiles = sorted({0.25, 0.5, self._threshold_quantile})
 
         if theo == "don":

@@ -4,7 +4,7 @@ from typing import Any, Callable
 
 import matplotlib
 
-matplotlib.use("Agg")  # backend chỉ ghi file, không mở cửa sổ; đặt trước khi import pyplot
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 import numpy as np
@@ -47,13 +47,6 @@ class DataVisualizer(Configurable):
         """Khởi tạo các thuộc tính cấu hình về giá trị rỗng (_columns, _paths về dict rỗng),
         _is_configured về False và dựng _charts_by_table (mỗi biểu đồ là một cặp tên file, hàm vẽ).
         Cấu hình được đưa vào sau, qua apply_config do DataPipeline gọi."""
-        # biểu đồ dùng chung một hàm nhưng khác tham số (log, aggfunc) thì bọc bằng lambda:
-        # ("net_aov_phan_bo_log", lambda df: self._plot_net_aov_distribution(df, log=True))
-        # TABLE_ORDER:
-        #   net_aov_phan_bo, net_aov_phan_bo_log, net_aov_ecdf, net_aov_violin_thang,
-        #   heatmap_so_don_thu_gio, heatmap_trung_vi_thu_gio, net_aov_hist_thang, doanh_thu_thang
-        # TABLE_CATEGORY:
-        #   top_nganh_boxplot, category_spend_ecdf_3_nganh, category_spend_hist_nganh
         self._file_format = ""
         self._figure_size = (0.0, 0.0)
         self._dpi = 0
@@ -93,9 +86,9 @@ class DataVisualizer(Configurable):
         analysis = config["analysis"]
         paths = config["paths"]
 
-        # _columns lấy từ các key col_* trong yaml và gộp vào thành một dict
-        # các đường dẫn trong section paths thì gộp vào dict _paths
-        # đánh dấu _is_configured = True
+        # _columns lấy từ các key col_* trong yaml và gộp vào thành một dict nha
+        # các đường dẫn trong section paths thì gộp vào dict _paths nha
+        # nhớ đánh dấu _is_configured = True nữa
 
         self._file_format = visualizer["file_format"]
         self._figure_size = tuple(visualizer["figure_size"])

@@ -94,14 +94,6 @@ class DataPipeline:
 
     def run_pipeline(self) -> None:
         """Chạy toàn bộ pipeline, viết tường minh từng bước (không gọi lại các hàm run_*_phase) để dễ đọc luồng."""
-        # 1. _load_and_apply_config()
-        # 2. df_raw = DataLoader.nap_du_lieu()
-        # 3. df_clean = DataPreprocessor.lam_sach(df_raw)
-        # 4. AOVAnalyzer.input_cleaned_dataframe(df_clean)
-        # 5. AOVAnalyzer.tong_hop(df_clean, "don"); AOVAnalyzer.tong_hop(df_clean, "don_nganh")
-        # 6. AOVAnalyzer.tra_loi_cau_hoi(df_clean)
-        # 7. ve_bieu_do(AOVAnalyzer.order_table)
-        # 8. ve_bieu_do(AOVAnalyzer.order_category_table)
         self._load_and_apply_config()
         df_raw = self._data_loader.nap_du_lieu()
         logger.info("Xong giai đoạn: nap")

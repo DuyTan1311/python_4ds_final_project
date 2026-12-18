@@ -129,7 +129,7 @@ class DataLoader(Configurable):
         if not file_path.is_file():
             raise DataLoadError(f"Không tìm thấy file {file_path}.")
 
-        # quy định các key_columns sẽ được pandas đọc theo kiểu str để truyền vào tham số dtype của pd.read_csv
+        # các key_columns sẽ được pandas đọc theo kiểu str nên phải làm cái này để truyền vào tham số dtype của pd.read_csv
         dtype = {col: str for col in key_columns} if key_columns else None
 
         encoding = self._encoding
