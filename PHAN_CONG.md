@@ -6,3 +6,5 @@
 | 24280008 | Nguyễn Phước Bình | Viết module nạp dữ liệu và phân tích dữ liệu | data_loader.py: DataLoader; aov_analyzer.py: AOVAnalyzer | 0 |
 | 24110143 | Đoàn Vũ Minh Đức | Viết module làm sạch dữ liệu và module điều phối pipeline | data_preprocessor.py: DataPreprocessor; data_pipeline.py: DataPipeline | 0 |
 | 24280024 | Bùi Duy Tấn | Thiết kế lớp, kiểm duyệt code, viết test, viết báo cáo | Thiết kế kiến trúc toàn bộ lớp; review toàn bộ module; các module test trong thư mục tests/; exceptions.py: PipelineError, ConfigError, DataLoadError, DataValidationError | 0 |
+
+Note: chưa thêm số commit
