@@ -78,7 +78,7 @@ def ghi_tom_tat(
 
     tom_tat = {
         "nhom": "03",
-        "thanh_vien": ["24280024", "24280019", "24280008", "24110143"],  # TODO: điền mã số sinh viên thật
+        "thanh_vien": ["24280024", "24280019", "24280008", "24110143"],
         "cau_hoi": (
             "Tong gia tri don hang phan bo the nao theo mua vu va theo tung nganh hang, "
             "va dau la nguong toi uu de ap dung chien dich kich cau theo tung loai hang hoa?"

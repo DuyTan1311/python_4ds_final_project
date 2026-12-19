@@ -2,14 +2,14 @@
 
 ## Câu hỏi phân tích
 
-Tổng giá trị đơn hàng (`net_aov`, chưa bao gồm phí vận chuyển) phân bố thế nào theo mùa vụ và theo từng ngành hàng, và đâu là ngưỡng tối ưu (phân vị 75% của `category_spend`) để áp dụng chiến dịch kích cầu theo từng loại hàng hóa?
+Tổng giá trị đơn hàng phân bố thế nào theo mùa vụ và theo từng ngành hàng, và đâu là ngưỡng tối ưu để áp dụng chiến dịch kích cầu theo từng loại hàng hóa?
 
 ## Nguồn dữ liệu
 
 Bộ dữ liệu **Brazilian E-Commerce Public Dataset by Olist** trên Kaggle:
 https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce
 
-Các tệp CSV được sử dụng trong dự án (khớp với `ket_qua/tom_tat.json`):
+Các tệp CSV được sử dụng trong dự án:
 
 | Tên | Loại | Đường dẫn | Kích thước (dòng × cột) | Mô tả |
 | --- | --- | --- | --- | --- |
@@ -43,7 +43,7 @@ Trên Windows (PowerShell):
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 python chay.py --giai-doan tat-ca
 ```
 
@@ -58,7 +58,7 @@ python chay.py --giai-doan tat-ca
 
 Các tùy chọn chạy từng giai đoạn riêng lẻ (thay `tat-ca` bằng `nap`, `lam-sach`, `phan-tich`, hoặc `bieu-do`):
 
-```powershell
+```
 python chay.py --giai-doan nap
 python chay.py --giai-doan lam-sach
 python chay.py --giai-doan phan-tich
@@ -66,12 +66,6 @@ python chay.py --giai-doan bieu-do
 ```
 
 Có thể truyền file cấu hình khác qua tham số `--cau-hinh <duong_dan_yaml>` (mặc định là `cau_hinh.yaml`). Sau khi chạy `tat-ca`, kết quả tóm tắt được ghi tại `ket_qua/tom_tat.json`, log thực thi tại `nhat_ky.log`.
-
-Chạy kiểm thử đơn vị:
-
-```powershell
-pytest
-```
 
 ## Cấu trúc thư mục
 
