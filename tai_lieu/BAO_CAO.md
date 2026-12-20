@@ -2,7 +2,14 @@
 
 - **Môn:** MTH10605, Python cho Khoa học Dữ liệu
 - **Nhóm:** 03
-- **Thành viên:** <!-- TODO: họ tên - MSSV của 4 thành viên -->
+- **Thành viên:** 
+
+| MSSV | Họ tên |
+|------|--------|
+| 24280019 | Phạm Long Nhật Phong | 
+| 24280008 | Nguyễn Phước Bình | 
+| 24110143 | Đoàn Vũ Minh Đức | 
+| 24280024 | Bùi Duy Tấn | 
 
 ## 1. Câu hỏi phân tích và lý do chọn
 
@@ -280,15 +287,16 @@ Diễn giải: Mỗi hộp là phân bố chi tiêu trong một đơn của mộ
 
 ### 5.3. Trả lời câu hỏi
 
-**Phân bố giá trị đơn hàng.** Net AOV toàn sàn lệch phải rõ rệt: trung bình là 99.43 BRL nhưng trung vị chỉ 78.00 BRL, và giá trị lớn nhất lên tới 5934.60 BRL. Một nửa số đơn có giá trị dưới 78.00 BRL, và 75% số đơn dưới 129.50 BRL. Vì phân bố lệch nên dùng phân vị thay cho trung bình để đặt ngưỡng là hợp lý.
+**Phân bố giá trị đơn hàng:** Net AOV toàn sàn lệch phải rõ rệt: trung bình là 99.43 BRL nhưng trung vị chỉ 78.00 BRL, và giá trị lớn nhất lên tới 5934.60 BRL. Một nửa số đơn có giá trị dưới 78.00 BRL, và 75% số đơn dưới 129.50 BRL. Vì phân bố lệch nên dùng phân vị thay cho trung bình để đặt ngưỡng là hợp lý.
 
-**Theo mùa vụ.** <!-- TODO: điền theo biểu đồ, ví dụ:
-- Tháng nào có Net AOV hoặc doanh thu cao nhất / thấp nhất (xem Hình 2 và biểu đồ doanh thu theo tháng).
-- Khung giờ và thứ nào đông đơn nhất (xem Hình 3), khung nào Net AOV trung vị cao.
-- Từ đó nêu thời điểm nên chạy chiến dịch kích cầu và vì sao.
-Chỉ khẳng định điều biểu đồ thực sự cho thấy; dữ liệu chỉ có một khoảng thời gian ngắn nên chưa kết luận được tính mùa vụ lặp lại hằng năm. -->
+**Theo mùa vụ:**
+- Dữ liệu hiện có chưa đủ để khẳng định tính mùa vụ của Net AOV. Khoảng thời gian quan sát của bộ dữ liệu Olist còn ngắn, chỉ vài tháng của mỗi năm và không có năm nào đầy đủ 12 tháng. Vì vậy ta chưa thể kiểm chứng một mùa vụ lặp lại theo chu kỳ năm, chẳng hạn so sánh cùng một tháng ở các năm khác nhau.
 
-**Theo ngành hàng.** Ngưỡng kích cầu (phân vị 0.75 của chi tiêu trong một đơn) khác nhau rất nhiều giữa các ngành, từ 31.90 BRL đến 473.00 BRL, nên một ngưỡng chung cho toàn sàn sẽ không phù hợp:
+- Trong phạm vi dữ liệu hiện có, kết quả cho thấy mùa vụ chỉ ảnh hưởng đến **số lượng đơn hàng**, không ảnh hưởng rõ rệt đến **Net AOV**. Biểu đồ violin theo tháng cho thấy phân bố Net AOV của các tháng gần như tương đồng (cùng lệch phải, trung vị xấp xỉ nhau). Hai heatmap theo giờ và thứ cũng cho thấy số đơn dao động mạnh giữa các khung giờ, còn trung vị Net AOV gần như phẳng. Một vài ô có trung vị cao hoặc thấp bất thường nằm ở những khung giờ có rất ít đơn nên là nhiễu mẫu nhỏ, không phản ánh xu hướng.
+
+- Do đó, yếu tố mùa vụ không giúp xác định ngưỡng kích cầu. Ngưỡng kích cầu dựa trên giá trị đơn, mà giá trị đơn không thay đổi theo thời gian, nên việc chia ngưỡng theo tháng hay theo mùa không mang lại thông tin bổ sung. Điều thực sự làm Net AOV khác nhau là **ngành hàng**, vì vậy đồ án chọn tính ngưỡng theo từng ngành.
+
+**Theo ngành hàng:** Ngưỡng kích cầu (phân vị 0.75 của chi tiêu trong một đơn) khác nhau rất nhiều giữa các ngành, từ 31.90 BRL đến 473.00 BRL, nên một ngưỡng chung cho toàn sàn sẽ không phù hợp:
 
 - **Nhóm ngưỡng thấp** (dưới 70 BRL): `electronics` (31.90), `telephony` (37.99), `drinks` (58.00), `fashion_bags_accessories` (69.00), `books_technical` (69.67). Đây là các ngành đơn nhỏ, chiến dịch nên đặt mức tối thiểu thấp.
 - **Nhóm ngưỡng trung bình** (khoảng 100 đến 150 BRL): đa số các ngành lớn như `bed_bath_table` (122.90), `health_beauty` (116.78), `sports_leisure` (128.70), `computers_accessories` (149.00). Nhóm này gần với mức 129.50 BRL của toàn sàn.
@@ -374,6 +382,6 @@ Nhóm dùng `pytest`, cấu hình trong `pytest.ini`, các file test nằm trong
 | 24280019 | Phạm Long Nhật Phong | Viết module nạp cấu hình và trực quan hóa | config_loader.py: ConfigLoader, Configurable; data_visualizer.py: DataVisualizer | 0 |
 | 24280008 | Nguyễn Phước Bình | Viết module nạp dữ liệu và phân tích dữ liệu | data_loader.py: DataLoader; aov_analyzer.py: AOVAnalyzer | 0 |
 | 24110143 | Đoàn Vũ Minh Đức | Viết module làm sạch dữ liệu và module điều phối pipeline | data_preprocessor.py: DataPreprocessor; data_pipeline.py: DataPipeline | 0 |
-| 24280024 | Bùi Duy Tấn | Thiết kế lớp, kiểm duyệt code, viết test, viết báo cáo | Thiết kế kiến trúc toàn bộ lớp; review toàn bộ module; các module test trong thư mục tests/; exceptions.py: PipelineError, ConfigError, DataLoadError, DataValidationError | 0 |
+| 24280024 | Bùi Duy Tấn | Thiết kế lớp, làm EDA, kiểm duyệt code, viết test, viết báo cáo | Thiết kế kiến trúc toàn bộ lớp; review toàn bộ module; các module test trong thư mục tests/; exceptions.py: PipelineError, ConfigError, DataLoadError, DataValidationError, file khao_sat_ban_dau.ipynb | 0 |
 
 **Lịch sử làm việc:** xem trên Github của nhóm
