@@ -180,5 +180,6 @@ cython_debug/
 .cursorignore
 .cursorindexingignore
 
-data/
+data/interim
+data/processed
 ket_qua/
