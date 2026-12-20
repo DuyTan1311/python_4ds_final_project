@@ -116,10 +116,10 @@ python_4ds_final_project/
 | --- | --- | --- |
 | `ConfigLoader` | `src/data_analysis_project/config_loader.py` | Đọc, kiểm tra, cache tệp cấu hình YAML và chuyển đổi các đường dẫn tương đối trong mục `paths` thành đường dẫn tuyệt đối theo thư mục gốc dự án. |
 | `Configurable` | `src/data_analysis_project/config_loader.py` | Định nghĩa giao diện trừu tượng và các hàm tiện ích kiểm tra khóa cấu hình cho những lớp cần nhận cấu hình qua `apply_config`. |
-| `DataLoader` | `src/data_analysis_project/data_loader.py` | Định vị, đọc ba tệp CSV thô trong `data/raw/` và ghép (`inner merge`) thành một DataFrame hợp nhất sẵn sàng cho bước làm sạch. |
-| `DataPreprocessor` | `src/data_analysis_project/data_preprocessor.py` | Thực thi 10 bước làm sạch dữ liệu thô, ghi nhận thống kê xử lý, xuất các bảng trung gian (nếu bật) và lưu bảng sạch `data/processed/df.csv`. |
+| `DataLoader` | `src/data_analysis_project/data_loader.py` | Định vị, đọc ba tệp CSV thô trong `data/raw/` và ghép thành một DataFrame hợp nhất sẵn sàng cho bước làm sạch. |
+| `DataPreprocessor` | `src/data_analysis_project/data_preprocessor.py` | Thực thi các bước làm sạch dữ liệu thô, ghi nhận thống kê xử lý, xuất các bảng trung gian (nếu bật) và lưu bảng sạch `data/processed/df.csv`. |
 | `AOVAnalyzer` | `src/data_analysis_project/aov_analyzer.py` | Tính toán `net_aov` theo đơn, `category_spend` theo cặp `(đơn, ngành)`, xuất các bảng thống kê mô tả và tính ngưỡng kích cầu theo phân vị cấu hình cho từng ngành. |
-| `DataVisualizer` | `src/data_analysis_project/data_visualizer.py` | Tự nhận diện loại bảng đầu vào từ `AOVAnalyzer` để vẽ và lưu toàn bộ biểu đồ PNG bằng backend `Agg` vào thư mục `ket_qua/hinh/`. |
+| `DataVisualizer` | `src/data_analysis_project/data_visualizer.py` | Tự nhận diện loại bảng đầu vào từ `AOVAnalyzer` để vẽ và lưu toàn bộ biểu đồ PNG vào thư mục `ket_qua/hinh/`. |
 | `DataPipeline` | `src/data_analysis_project/data_pipeline.py` | Điều phối việc nạp cấu hình cho các thành phần và chạy tuần tự các giai đoạn nạp dữ liệu, làm sạch, phân tích và trực quan hóa. |
 | `PipelineError` | `src/data_analysis_project/exceptions.py` | Lớp ngoại lệ gốc của toàn bộ pipeline để gom nhóm và bắt lỗi nghiệp vụ thống nhất tại điểm vào `chay.py`. |
 | `ConfigError` | `src/data_analysis_project/exceptions.py` | Biểu diễn các lỗi liên quan đến cấu hình như thiếu tệp YAML, sai cú pháp, thiếu section/key hoặc dùng lớp khi chưa gọi `apply_config`. |
