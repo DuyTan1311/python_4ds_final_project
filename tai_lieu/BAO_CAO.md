@@ -97,7 +97,7 @@
 - **Bỏ các cột không cần thiết:** các cột về kích thước, cân nặng, ảnh sản phẩm, phí vận chuyển và các mốc giao hàng không phục vụ câu hỏi về giá trị đơn hàng, bỏ đi để bảng gọn hơn.
 - **Loại outlier giá bằng IQR theo từng ngành:** một số sản phẩm có giá quá cao làm lệch phân bố. Tính ngưỡng theo từng ngành chứ không trên toàn bộ dữ liệu, vì mức giá bình quân của mỗi ngành khác nhau, tính chung sẽ loại nhầm các sản phẩm đắt nhưng bình thường trong ngành của chúng.
 - **Bỏ tháng có dưới 200 đơn:** các tháng quá ít đơn cho phân bố nhiễu, dễ dẫn đến kết luận sai về mùa vụ.
-- **Gộp ngành dưới 30 đơn vào `other_categories`:** ngành quá ít đơn tạo thành các mẫu quá nhỏ và không đáng tin khi phân tích. Cách xử lý là gộp lại thành `other_categories` thay vì bỏ để không mất các đơn đó.
+- **Gộp ngành dưới 200 đơn vào `other_categories`:** ngành quá ít đơn tạo thành các mẫu quá nhỏ và không đáng tin khi phân tích. Cách xử lý là gộp lại thành `other_categories` thay vì bỏ để không mất các đơn đó.
 
 ## 4. Thiết kế lớp
 
